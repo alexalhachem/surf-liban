@@ -12,16 +12,11 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='theme.css') }}">
   <!-- /NEW -->
 </head>
-<!-- NEW: pick a random background photo on every page load -->
-{% set photos = [
-  {"file": "pexels-jess-vide-5007218.jpg",   "by": "jess-vide",  "id": "5007218"},
-  {"file": "pexels-jess-vide-7502343.jpg",   "by": "jess-vide",  "id": "7502343"},
-  {"file": "pexels-matthardy-1533720.jpg",   "by": "matthardy",  "id": "1533720"},
-  {"file": "pexels-serhattugg-27094858.jpg", "by": "serhattugg", "id": "27094858"},
-] %}
-{% set photo = photos|random %}
-<body style="--bg-photo: url('{{ url_for('static', filename='img/' ~ photo.file) }}');">
-<!-- /NEW -->
+<body>
+  <!-- NEW: background photo (static/background.js). Runs before anything is painted:
+       same photo while browsing, a new one on refresh or in a new session. -->
+  <script src="{{ url_for('static', filename='background.js') }}"></script>
+  <!-- /NEW -->
   <a class="skip-link" href="#main">Skip to main content</a>
   <!-- NEW: navigation (added classes, wave mark, aria-current; links unchanged) -->
   <header class="nav sw-nav">
@@ -32,6 +27,7 @@
       </svg>
       <span>Surf Window</span>
     </a>
+    <span id="water-temp" class="water-temp" hidden></span>
     <nav class="sw-nav__links" aria-label="Main">
       <a href="{{ url_for('home') }}"{% if request.endpoint == 'home' %} aria-current="page"{% endif %}>Home</a>
       {% if current_user %}
@@ -53,10 +49,10 @@
     {% endwith %}
     {% block content %}{% endblock %}
   </main>
-  <!-- NEW: footer (added class + credit for whichever photo is showing) -->
+  <!-- NEW: footer (added class + credit for whichever photo is showing; background.js fills it in) -->
   <footer class="footer sw-footer">
     <p>&copy; Surf Window. Weather data by <a href="https://open-meteo.com/">Open-Meteo.com</a>.</p>
-    <p class="sw-photo-credit">Photo: <a href="https://www.pexels.com/photo/{{ photo.id }}/">@{{ photo.by }} on Pexels</a></p>
+    <p class="sw-photo-credit" hidden>Photo: <a href="https://www.pexels.com/">Pexels</a></p>
   </footer>
   <!-- /NEW -->
   <script>
@@ -74,5 +70,6 @@
       });
     });
   </script>
+  <script src="{{ url_for('static', filename='nav-temp.js') }}" defer></script>
 </body>
 </html>

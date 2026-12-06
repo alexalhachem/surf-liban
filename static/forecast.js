@@ -33,8 +33,29 @@ async function loadForecast() {
     // /NEW
   } catch (e) {
     console.error(e);
-    box.textContent = "Forecast service is unavailable. Try again later.";
+    // NEW: friendly error note with a "Try again" button (was plain text)
+    showError();
+    // /NEW
   }
 }
+
+// NEW: the loading note from forecast.html, kept so "Try again" can show it again
+const loadingHTML = box.innerHTML;
+
+function showError() {
+  box.innerHTML =
+    '<div class="sw-note sw-note--error" role="alert">' +
+      '<p class="sw-note__title">The forecast didn’t come through</p>' +
+      '<p>We couldn’t reach the wave service just now. Check your connection, then give it another go.</p>' +
+      '<button type="button" class="btn sw-note__retry">Try again</button>' +
+    '</div>';
+  box.querySelector(".sw-note__retry").addEventListener("click", function () {
+    box.innerHTML = loadingHTML;
+    box.setAttribute("tabindex", "-1");   // keep keyboard focus nearby while it reloads
+    box.focus();
+    loadForecast();
+  });
+}
+// /NEW
 
 loadForecast();

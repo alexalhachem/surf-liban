@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Surf forecast{% endblock %}
+{% block title %}{{ spot.name }} &middot; Surf forecast{% endblock %}{# NEW: spot name in the tab title #}
 {% block content %}
 <!-- NEW: added class "sw-forecast" -->
 <article class="detail sw-forecast">
@@ -47,11 +47,21 @@
   <div class="sw-slot sw-charts"></div>
   <!-- /NEW -->
 
-  <!-- NEW: added class "sw-days" (id and data- attributes unchanged) -->
+  <!-- NEW: added class "sw-days" (id and data- attributes unchanged) + a friendly loading
+       note that forecast.js replaces with the days (or with a "Try again" note on failure) -->
   <div id="forecast-days" class="sw-days"
        data-lat="{{ spot.lat }}"
        data-long="{{ spot.long }}"
-       data-spot="{{ spot_key }}">Loading forecast...</div>
+       data-spot="{{ spot_key }}">
+    <div class="sw-note sw-note--loading" role="status">
+      <svg class="sw-note__mark" viewBox="0 0 32 20" aria-hidden="true" focusable="false">
+        <path d="M1 13c4 0 4-5 8-5s4 5 8 5 4-5 8-5 4 5 6 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+        <path d="M5 18c3 0 3-2.5 6-2.5s3 2.5 6 2.5 3-2.5 6-2.5 3 2.5 5 2.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" opacity=".45"/>
+      </svg>
+      <p class="sw-note__title">Checking the swell at {{ spot.name }}&hellip;</p>
+      <p>Pulling in waves and wind for the next 4 days.</p>
+    </div>
+  </div>
   <!-- /NEW -->
 </article>
 

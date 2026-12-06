@@ -14,7 +14,7 @@
   /* --- Palette: a quiet morning at the shore --- */
   --c-ink:            #14324a;   /* deep water: headings, main text   */
   --c-ink-soft:       #3d566a;   /* body copy                         */
-  --c-ink-faint:      #5a6f7f;   /* captions, meta (>= 4.5:1 on white)*/
+  --c-ink-faint:      #4b6273;   /* captions, meta (>= 4.5:1 on frosted glass over any photo) */
   --c-sea:            #1d6a75;   /* links, accents                    */
   --c-sea-deep:       #134c56;   /* primary button                    */
   --c-sea-tint:       rgba(29, 106, 117, 0.10);
@@ -60,11 +60,14 @@
     rgba(247, 245, 239, 0.40) 35%,
     rgba(247, 245, 239, 0.46) 70%,
     rgba(247, 245, 239, 0.82) 100%);
-  /* Soft halo behind the home hero text (no hard box) */
-  --hero-glow: radial-gradient(closest-side,
-    rgba(250, 248, 243, 0.88) 0%,
-    rgba(250, 248, 243, 0.70) 55%,
-    rgba(250, 248, 243, 0) 100%);
+  /* Soft light cloud behind the home hero text (a heavily blurred box, no hard edge) */
+  --hero-glow:      rgba(250, 248, 243, 0.86);
+  --hero-glow-blur: 2.5rem;
+
+  /* Water temperature dot in the nav */
+  --c-temp-cold:    #8fb8e8;   /* icy blue */
+  --c-temp-mild:    #5aa9c9;   /* sea blue */
+  --c-temp-warm:    #f08a5d;   /* sunrise coral */
 
   /* --- Fonts --- */
   --font-display: "Fraunces", "Iowan Old Style", Georgia, serif;
@@ -101,7 +104,7 @@
 
   /* --- Layout widths --- */
   --gutter:          clamp(1rem, 0.6rem + 2vw, 2.5rem);
-  --content-max:     76rem;
+  --content-max:     62rem;   /* nav, page and footer stay centred at this width */
   --content-reading: 56rem;
   --content-narrow:  28rem;
   --card-min:        14rem;
@@ -122,12 +125,14 @@
   --badge-pad-x:     0.7em;
   --badge-gap:       0.45em;
   --brand-mark:      1.5em;
-  --card-min-height: clamp(6.25rem, 4.5rem + 6vw, 8.5rem);
+  --coast-shift:     clamp(0.75rem, 30cqi - 3rem, 7rem); /* how far east the northern stops sit (cqi = route width) */
+  --stop-marker:     0.875rem;  /* the dot for each spot on the coast */
   --note-min-height: 10rem;
   --measure-lead:    34ch;
   --measure-email:   18ch;
-  --hero-glow-spread: -15% -12%;
   --fade-edge:       1.75rem;   /* day picker: fade where more tabs hide */
+  --tap-min:         2.5rem;    /* smallest height for links/buttons you tap (40px) */
+  --tap-min-coarse:  2.75rem;   /* on touch screens (44px) */
   --opacity-disabled: 0.6;
   --press:           1px;
   --underline-w:     1px;
@@ -234,8 +239,8 @@ a:hover { color: var(--c-sea-deep); }
   line-height: var(--leading-snug);
   margin: 0 0 var(--space-xs);
 }
-.sw-eyebrow { color: var(--c-sea); }
-.sw-section-label { color: var(--c-ink-faint); }
+.sw-eyebrow { color: var(--c-sea-deep); }
+.sw-section-label { color: var(--c-ink-soft); }
 
 /* ===== NEW: focus & accessibility ===== */
 :where(a, button, input, select, textarea, [tabindex]):focus-visible,
@@ -361,6 +366,13 @@ main:focus { outline: none; }
   display: flex;
   flex-direction: column;
   gap: var(--space-l);
+}
+/* The hero's soft glow reaches a little past its text. While <main> spans the whole
+   screen, clip it so phones never scroll sideways (body's own clip is handed to the
+   viewport, so it can't do this). On wider screens there's room, so no hard edge.
+   68rem = --content-max + both gutters. */
+@media (max-width: 68rem) {
+  .container.sw-main { overflow-x: clip; }
 }
 
 .flash,
@@ -549,12 +561,14 @@ input[type=text] {
   max-width: var(--content-reading);
   padding-block: var(--space-xl) var(--space-m);
 }
-.sw-hero::before {               /* soft halo so text reads over any photo */
+.sw-hero::before {               /* soft light cloud so the text reads over any photo */
   content: "";
   position: absolute;
   z-index: -1;
-  inset: var(--hero-glow-spread);
+  inset: calc(var(--space-xl) - var(--space-s)) calc(-1 * var(--space-m)) calc(var(--space-m) - var(--space-s));
   background: var(--hero-glow);
+  border-radius: var(--radius-l);
+  filter: blur(var(--hero-glow-blur));
   pointer-events: none;
 }
 .sw-hero h1 {
@@ -569,82 +583,174 @@ input[type=text] {
   margin: 0;
 }
 
-/* ===== NEW: home — spot cards ===== */
+/* ===== NEW: home — coastline spot picker ===== */
+/* The spots are stops on a route down the coast, north at the top. Each stop is
+   shifted east by its real longitude (--x from the template), so the route has the
+   coast's shape, sea on the left. coast.js draws the wave line through the markers. */
 .sw-spots { width: 100%; }
 
-.cards.sw-spots__grid {
-  counter-reset: spot;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--card-min)), 1fr));
-  gap: var(--space-s);
-  margin: 0;
-}
-
-.card.sw-spot {
+.sw-coast {
   position: relative;
-  display: grid;
-  grid-template-columns: 1fr auto;
-  grid-template-areas:
-    "num    go"
-    "name   name"
-    "coords coords";
-  align-content: space-between;
-  row-gap: var(--space-3xs);
-  min-height: var(--card-min-height);
-  padding: var(--space-s) var(--space-m) var(--space-m);
-  color: var(--c-ink);
-  text-decoration: none;
-  background: var(--c-glass);
-  -webkit-backdrop-filter: blur(var(--blur-glass)) saturate(var(--saturate-glass));
-  backdrop-filter: blur(var(--blur-glass)) saturate(var(--saturate-glass));
-  border: var(--border-w) solid var(--c-glass-edge);
-  border-radius: var(--radius-l);
-  box-shadow: var(--shadow-soft);
-  transition: transform var(--dur) var(--ease),
-              box-shadow var(--dur) var(--ease),
-              background-color var(--dur) var(--ease);
+  max-width: 40rem;                   /* keeps names and wave heights close on mid-size screens */
+  padding: var(--space-s) var(--space-s) var(--space-m);
 }
-.card.sw-spot:hover {
-  transform: translateY(var(--lift));
-  box-shadow: var(--shadow-lift);
-  background: var(--c-glass-strong);
-  color: var(--c-ink);
+/* Panel header: the spots label on the left, "Waves today" over the numbers on the right */
+.sw-coast__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3xs) var(--space-s);
+  padding: var(--space-3xs) var(--space-s) var(--space-2xs);
 }
-.card.sw-spot::before {          /* 01, 02 ... decorative */
-  counter-increment: spot;
-  content: counter(spot, decimal-leading-zero);
-  content: counter(spot, decimal-leading-zero) / "";
-  grid-area: num;
+.sw-coast__head .sw-section-label { margin: 0; font-size: var(--step--2); }
+/* Small "Waves today" caption (shown once data arrives) */
+.sw-coast__legend {
+  margin: 0 0 0 auto;
+  text-align: end;
   font-size: var(--step--2);
   font-weight: var(--weight-bold);
   letter-spacing: var(--tracking-caps);
-  color: var(--c-ink-faint);
-  font-variant-numeric: tabular-nums;
+  text-transform: uppercase;
+  color: var(--c-ink-soft);
 }
-.card.sw-spot span { padding: 0; }
-.sw-spot__name {
-  grid-area: name;
-  margin-top: var(--space-s);
+
+.sw-coast__route {
+  container-type: inline-size;        /* the sideways shift scales with the panel, not the screen */
+  position: relative;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-3xs);
+}
+
+/* The wave line (drawn by coast.js) sits behind the stops */
+.sw-coast__line {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.sw-coast__line path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.sw-coast__wave { stroke: var(--c-sea); stroke-width: 1.5; opacity: 0.75; }
+.sw-coast__echo { stroke: var(--c-sea); stroke-width: 1.2; opacity: 0.28; }
+
+.sw-stop {
+  margin: 0;
+  padding-left: calc(var(--x, 0) * var(--coast-shift));
+}
+
+.sw-stop__link {
+  position: relative;                 /* paints above the line */
+  display: grid;
+  grid-template-columns: var(--stop-marker) minmax(0, 1fr) auto auto;   /* dot | name | waves | chevron */
+  align-items: center;
+  column-gap: var(--space-s);
+  padding: var(--space-2xs) var(--space-s);
+  border-radius: var(--radius-m);
+  color: var(--c-ink);
+  text-decoration: none;
+  transition: background-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
+}
+/* A faint chevron: says "this goes somewhere" without shouting */
+.sw-stop__link::after {
+  content: "\203A";
+  content: "\203A" / "";
+  font-size: var(--step-1);
+  line-height: 1;
+  color: var(--c-ink-soft);
+  opacity: 0.55;
+  transition: transform var(--dur-fast) var(--ease), opacity var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+
+/* The stop on the map: a ringed dot, filled in on hover/focus */
+.sw-stop__marker {
+  width: var(--stop-marker);
+  height: var(--stop-marker);
+  border-radius: 50%;
+  background: var(--c-foam);
+  border: var(--border-w-strong) solid var(--c-sea);
+  box-shadow: 0 0 0 var(--space-3xs) var(--c-glass-strong);   /* clears the line around the dot */
+  transition: background-color var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
+}
+
+.sw-stop__text { display: flex; flex-direction: column; min-width: 0; }
+.sw-stop__name {
   font-family: var(--font-display);
   font-variation-settings: var(--font-display-soft);
-  font-size: var(--step-2);
-  font-weight: var(--weight-regular);
-  letter-spacing: var(--tracking-tight);
+  font-size: var(--step-1);
   line-height: var(--leading-tight);
+  letter-spacing: var(--tracking-tight);
+  color: var(--c-ink);
 }
-.card.sw-spot .sw-spot__coords {
-  grid-area: coords;
+.sw-stop__region {
+  margin-top: var(--space-3xs);
   font-size: var(--step--2);
   font-weight: var(--weight-medium);
-  color: var(--c-ink-faint);
+  line-height: var(--leading-snug);
+  color: var(--c-ink-soft);
+}
+
+.sw-stop__waves {
+  font-size: var(--step--1);
+  font-weight: var(--weight-medium);
+  color: var(--c-ink);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
-.card.sw-spot .sw-spot__go {
-  grid-area: go;
+/* Loading placeholder: a faint bar while the request runs (only when JS is working) */
+.is-loading .sw-stop__waves:empty::before {
+  content: "";
+  display: block;
+  width: 3.5em;
+  height: 0.8em;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(90deg, var(--c-sea-tint), var(--c-glass-strong), var(--c-sea-tint));
+  background-size: 200% 100%;
+  animation: sw-shimmer 1.4s linear infinite;
+}
+@keyframes sw-shimmer { to { background-position: -200% 0; } }
+
+/* Hover / keyboard focus: the row lifts out of the route and the stop fills in */
+.sw-stop__link:hover,
+.sw-stop__link:focus-visible {
+  background: var(--c-glass-hover);
+  box-shadow: var(--shadow-btn);
+}
+.sw-stop__link:hover .sw-stop__marker,
+.sw-stop__link:focus-visible .sw-stop__marker {
+  background: var(--c-sea);
+  transform: scale(1.2);
+}
+.sw-stop__link:hover .sw-stop__name,
+.sw-stop__link:focus-visible .sw-stop__name { color: var(--c-sea-deep); }
+.sw-stop__link:hover::after,
+.sw-stop__link:focus-visible::after {
+  opacity: 1;
   color: var(--c-sea);
-  font-weight: var(--weight-bold);
-  transition: transform var(--dur) var(--ease);
+  transform: translateX(var(--space-3xs));
 }
-.card.sw-spot:hover .sw-spot__go { transform: translateX(var(--space-3xs)); }
+
+/* Narrow route (small phones): tighter spacing so names never break mid-word */
+@container (max-width: 20rem) {
+  .sw-stop__link { column-gap: var(--space-xs); padding-inline: var(--space-2xs); }
+}
+.sw-stop__name { overflow-wrap: normal; }
+
+/* Wide screens: hero on the left, the coast on the right, like a map beside its title */
+@media (min-width: 60rem) {
+  .sw-main:has(> .sw-spots) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    align-items: center;
+    column-gap: var(--space-xl);
+  }
+  .sw-main:has(> .sw-spots) > :not(.sw-hero, .sw-spots) { grid-column: 1 / -1; }  /* flash messages */
+  .sw-main:has(> .sw-spots) .sw-hero h1 { font-size: var(--step-4); }
+}
 
 /* ===== NEW: page header (forecast + favorites) ===== */
 .sw-page-head {
@@ -659,11 +765,12 @@ input[type=text] {
 .sw-page-head__sub {
   margin: var(--space-2xs) 0 0;
   font-size: var(--step--1);
-  color: var(--c-ink-faint);
+  color: var(--c-ink-soft);
 }
 .sw-back {
-  display: inline-block;
-  margin-bottom: var(--space-2xs);
+  display: inline-flex;
+  align-items: center;
+  margin-bottom: var(--space-3xs);
   font-size: var(--step--1);
   font-weight: var(--weight-medium);
   color: var(--c-ink-soft);
@@ -697,8 +804,8 @@ input[type=text] {
   min-height: var(--note-min-height);
   padding: var(--space-m);
   text-align: center;
-  color: var(--c-ink-faint);
-  background: var(--c-glass);
+  color: var(--c-ink-soft);
+  background: var(--c-glass-strong);
   -webkit-backdrop-filter: blur(var(--blur-glass));
   backdrop-filter: blur(var(--blur-glass));
   border: var(--border-w) solid var(--c-glass-edge);
@@ -729,7 +836,15 @@ input[type=text] {
   gap: var(--space-2xs) var(--space-xs);
   font-size: var(--step-2);
 }
-.sw-day__title > .sw-rating { font-size: var(--step-0); }   /* the day's verdict, easy to spot */
+.sw-day__title > .sw-rating { font-size: var(--step-0); }
+/* "Today" / "Tomorrow" get the calendar date beside them, smaller */
+.sw-day__when {
+  font-family: var(--font-body);
+  font-size: var(--step--1);
+  font-weight: var(--weight-medium);
+  letter-spacing: 0;
+  color: var(--c-ink-soft);
+}   /* the day's verdict, easy to spot */
 .sw-day__score {
   font-family: var(--font-body);
   font-size: var(--step--1);
@@ -1071,22 +1186,29 @@ input[type=text] {
   padding: 0;
   flex: none;
 }
-.card.sw-fav .btn { font-size: var(--step--2); padding: var(--space-3xs) var(--space-s); }
+.card.sw-fav .btn { padding-inline: var(--space-s); }   /* same size as every other button, a little narrower */
 
 .sw-empty {
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
-  gap: var(--space-s);
+  gap: var(--space-xs);
   padding-block: var(--space-xl);
 }
+.sw-empty__mark {
+  width: calc(var(--brand-mark) * 2);
+  height: auto;
+  color: var(--c-sea);
+}
+.sw-empty__title { font-size: var(--step-2); margin: 0; }
 .empty {
   background: none;
   border: 0;
   padding: 0;
-  margin: 0;
-  font-size: var(--step-1);
+  margin: 0 0 var(--space-2xs);
+  max-width: var(--measure-lead);
+  font-size: var(--step-0);
   color: var(--c-ink-soft);
 }
 
@@ -1108,21 +1230,21 @@ input[type=text] {
   -webkit-backdrop-filter: blur(var(--blur-glass));
   backdrop-filter: blur(var(--blur-glass));
 }
-.footer.sw-footer p { margin: 0; color: var(--c-ink-faint); }
-.footer.sw-footer a { color: var(--c-ink-soft); }
+.footer.sw-footer p { margin: 0; color: var(--c-ink-soft); }
+.footer.sw-footer a { color: var(--c-ink); }
 .footer.sw-footer a:hover { color: var(--c-sea); }
 
 /* ===== NEW: graceful fallbacks & user preferences ===== */
 /* No backdrop blur (older browsers): make glass nearly opaque */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .sw-panel, .nav.sw-nav, .card.sw-spot, .card.sw-fav, .footer.sw-footer,
+  .sw-panel, .nav.sw-nav, .card.sw-fav, .footer.sw-footer,
   .sw-days:not(:has(*)), .sw-daypicker, .flash {
     background: var(--c-glass-solid);
   }
 }
 /* People who ask the OS for less transparency */
 @media (prefers-reduced-transparency: reduce) {
-  .sw-panel, .nav.sw-nav, .card.sw-spot, .card.sw-fav, .footer.sw-footer,
+  .sw-panel, .nav.sw-nav, .card.sw-fav, .footer.sw-footer,
   .sw-days:not(:has(*)), .sw-daypicker, .flash {
     background: var(--c-glass-solid);
     -webkit-backdrop-filter: none;
@@ -1136,15 +1258,114 @@ input[type=text] {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
   }
-  .card.sw-spot:hover, .card.sw-fav:hover { transform: none; }
+  .card.sw-fav:hover { transform: none; }
 }
 /* Windows High Contrast: keep badge and panel edges visible */
 @media (forced-colors: active) {
-  .sw-rating, .sw-panel, .card.sw-spot, .card.sw-fav { border: 1px solid CanvasText; }
+  .sw-rating, .sw-panel, .card.sw-fav { border: 1px solid CanvasText; }
   .sw-rating::before { forced-color-adjust: none; }
 }
 /* Small phones: tighten the nav a little */
 @media (max-width: 30rem) {
   .nav.sw-nav { padding-left: var(--space-xs); }
   .nav .sw-nav__links a { padding-inline: var(--space-2xs); }
+  .sw-nav .who { display: none; }   /* keeps the signed-in links on one row */
+}
+
+.water-temp::before {
+  content: "";
+  display: inline-block;
+  width: 0.5em;
+  height: 0.5em;
+  margin-right: 0.4em;
+  border-radius: 50%;
+  vertical-align: middle;
+  background: var(--c-temp-mild);
+}
+.water-temp[data-level="cold"]::before { background: var(--c-temp-cold); }
+.water-temp[data-level="warm"]::before { background: var(--c-temp-warm); }
+@media (max-width: 600px) {
+  .water-temp { display: none; }
+}
+
+/* ===== NEW: water temperature pill (nav) ===== */
+/* Sits on the right, just before the links, as a quiet outlined pill.
+   No display value here, so the hidden attribute (and the small-screen rule above) still hide it. */
+.sw-nav .water-temp {
+  margin-left: auto;                 /* push it (and the links after it) to the right */
+  padding: var(--space-3xs) var(--space-xs);
+  border: var(--border-w) solid var(--c-line);
+  border-radius: var(--radius-pill);
+  color: var(--c-ink-soft);
+  font-size: var(--step--1);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-snug);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ===== NEW: loading & error notes (forecast page) ===== */
+/* forecast.html shows .sw-note--loading; forecast.js swaps in .sw-note--error with "Try again". */
+.sw-note {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2xs);
+  min-height: var(--note-min-height);
+  justify-content: center;
+  padding: var(--space-l) var(--space-m);
+  text-align: center;
+  background: var(--c-glass-strong);
+  -webkit-backdrop-filter: blur(var(--blur-glass)) saturate(var(--saturate-glass));
+  backdrop-filter: blur(var(--blur-glass)) saturate(var(--saturate-glass));
+  border: var(--border-w) solid var(--c-glass-edge);
+  border-radius: var(--radius-l);
+  box-shadow: var(--shadow-soft);
+}
+.sw-note p { margin: 0; max-width: var(--measure-lead); font-size: var(--step--1); color: var(--c-ink-soft); }
+.sw-note .sw-note__title {
+  font-family: var(--font-display);
+  font-variation-settings: var(--font-display-soft);
+  font-size: var(--step-1);
+  letter-spacing: var(--tracking-tight);
+  color: var(--c-ink);
+}
+.sw-note__mark { width: calc(var(--brand-mark) * 2); height: auto; color: var(--c-sea); }
+.sw-note--loading .sw-note__mark { animation: sw-swell 1.8s var(--ease) infinite alternate; }
+@keyframes sw-swell { to { transform: translateX(var(--space-2xs)); } }
+.sw-note__retry { margin-top: var(--space-xs); }
+
+/* ===== NEW: tap targets (same comfortable size on every page) ===== */
+.nav .sw-nav__links a,
+.sw-nav .brand,
+.sw-back,
+.btn,
+button[type=submit],
+.sw-daytab {
+  min-height: var(--tap-min);
+}
+.nav .sw-nav__links a { display: inline-flex; align-items: center; }
+@media (pointer: coarse) {
+  .nav .sw-nav__links a,
+  .sw-nav .brand,
+  .sw-back,
+  .btn,
+  button[type=submit],
+  .sw-daytab,
+  .sw-stop__link {
+    min-height: var(--tap-min-coarse);
+  }
+}
+
+/* ===== NEW: word-by-word typing ===== */
+.sw-hero .sw-lead {
+  min-height: 3.2em;          /* room for two lines, so the page doesn't jump */
+}
+.sw-hero .sw-lead .word {
+  opacity: 0;
+  animation: word-in 0.4s ease forwards;
+}
+@keyframes word-in {
+  from { opacity: 0; transform: translateY(0.3em); }
+  to   { opacity: 1; transform: none; }
 }

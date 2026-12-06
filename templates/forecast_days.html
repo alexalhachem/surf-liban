@@ -3,9 +3,10 @@
        class "day" + data-date let day-picker.js show one day at a time -->
   <section class="sw-panel sw-day day" data-date="{{ day.date }}">
   <!-- /NEW -->
-  <!-- NEW: day summary: date + day rating, then waves and best window as label/value pairs -->
+  <!-- NEW: day summary: date + day rating, then waves and best window as label/value pairs.
+       The <time> keeps the raw date; day-picker.js shows it as "Today", "Tomorrow" or "Tue 8 Dec". -->
   <header class="sw-day__summary">
-  <h2 class="sw-day__title">{{ day.date }} <span class="sw-rating sw-rating--{{ day.rating.label|lower }}">{{ day.rating.label }}</span>{% if day.rating.score is not none %} <span class="sw-day__score">score {{ day.rating.score }}</span>{% endif %}</h2>
+  <h2 class="sw-day__title"><time class="sw-day__date" datetime="{{ day.date }}">{{ day.date }}</time> <span class="sw-rating sw-rating--{{ day.rating.label|lower }}">{{ day.rating.label }}</span>{% if day.rating.score is not none %} <span class="sw-day__score">score {{ day.rating.score }}</span>{% endif %}</h2>
   <dl class="sw-day__facts">
   {% if day.waves %}
     <div class="sw-fact">

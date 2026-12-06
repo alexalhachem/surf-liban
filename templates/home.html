@@ -8,14 +8,45 @@
 <p class="sw-lead">Pick a spot to see how good the surf is over the next 4 days.</p>
 </section>
 <!-- /NEW -->
-<!-- NEW: spot list (added section, label, classes, coordinates and arrow) -->
+<!-- NEW: spot list (added section; its label now sits inside the panel, see below) -->
 <section class="sw-spots" aria-labelledby="spots-label">
-  <h2 class="sw-section-label" id="spots-label">Spots, north to south</h2>
-<div class="cards sw-spots__grid">
-  {% for key, spot in spots.items() %}
-    <a class="card sw-spot" href="{{ url_for('forecast', spot_key=key) }}"><span class="sw-spot__name">{{ spot.name }}</span><span class="sw-spot__coords" aria-hidden="true">{{ "%.2f"|format(spot.lat) }}&deg; N &middot; {{ "%.2f"|format(spot.long) }}&deg; E</span><span class="sw-spot__go" aria-hidden="true">&rarr;</span></a>
-  {% endfor %}
+<!-- /NEW -->
+<!-- NEW: coastline spot picker. Spots are stops from north to south; each stop is
+     shifted sideways by its real longitude (--x: 0 = furthest west, 1 = furthest east),
+     so the route follows the shape of the coast. static/coast.js draws the wave line
+     through the stops and fills in today's wave height. -->
+{% set regions = {
+  "tripoli": "North", "chekka": "North", "batroun": "North",
+  "byblos": "Mount Lebanon", "beirut": "Beirut", "jiyeh": "Mount Lebanon",
+  "sidon": "South", "tyre": "South",
+} %}
+{% set longs = spots.values()|map(attribute="long")|list %}
+{% set west = longs|min %}{% set east = longs|max %}
+<div class="sw-panel sw-coast">
+  <!-- panel header: the spots label (moved in from the photo so it stays readable) + the waves caption -->
+  <div class="sw-coast__head">
+    <h2 class="sw-section-label" id="spots-label">Spots, north to south</h2>
+    <p class="sw-coast__legend" hidden>Waves today</p>
+  </div>
+  <!-- swap the subtitle and the label above for a random friendly line (their text = no-JS fallback) -->
+  <script src="{{ url_for('static', filename='hero-lines.js') }}"></script>
+  <ol class="sw-coast__route">
+    {% for key, spot in spots.items() %}
+      <li class="sw-stop" style="--x: {{ '%.3f'|format((spot.long - west) / (east - west)) if east > west else 0 }}"
+          data-lat="{{ spot.lat }}" data-long="{{ spot.long }}">
+        <a class="sw-stop__link" href="{{ url_for('forecast', spot_key=key) }}">
+          <span class="sw-stop__marker" aria-hidden="true"></span>
+          <span class="sw-stop__text">
+            <span class="sw-stop__name">{{ spot.name }}</span>
+            {% if regions.get(key) %}<span class="sw-stop__region">{{ regions[key] }}</span>{% endif %}
+          </span>
+          <span class="sw-stop__waves"></span>
+        </a>
+      </li>
+    {% endfor %}
+  </ol>
 </div>
 </section>
+<script src="{{ url_for('static', filename='coast.js') }}" defer></script>
 <!-- /NEW -->
 {% endblock %}

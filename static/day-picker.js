@@ -104,6 +104,20 @@
         tab.appendChild(badge.cloneNode(true));
       }
 
+      // Day heading: "Today · Mon 7 Dec", "Tomorrow · Tue 8 Dec", or "Wed 9 Dec".
+      var heading = panel.querySelector(".sw-day__date");
+      if (heading) {
+        var friendly = friendlyLabel(iso, today), full = shortDate(parseIsoDate(iso));
+        heading.textContent = friendly;
+        if (friendly !== full) {
+          var when = document.createElement("span");
+          when.className = "sw-day__when";
+          when.textContent = full;
+          heading.appendChild(document.createTextNode(" "));
+          heading.appendChild(when);
+        }
+      }
+
       panel.id = panelId;
       panel.setAttribute("role", "tabpanel");
       panel.setAttribute("aria-labelledby", tabId);

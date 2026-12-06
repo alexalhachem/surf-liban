@@ -121,23 +121,42 @@ def forecast(spot_key):
 
 @app.route("/signup", methods=["GET", "POST"])
 def signup():
+    errors, data = {}, {}
     if request.method == "POST":
-        # TODO: implement sign-up (see the Sessions & Login slides).
-        pass
-    return render_template("signup.html", errors={}, data={})
+        errors, email = validate_signup(request.form) # 1. validate the form
+        data = {"email": email} # keep the email in the form (CACHE)
+        if not errors and User.query.filter_by(email=email).first(): # filter_by narrows a query to rows where a column equals a value, .first() returns first matching row
+            errors["email"] = "An account with this email already exists."   # 2. reject duplicates
+        if not errors:
+            user = User(email=email, password_hash=generate_password_hash(request.form["password"])) # 3. hash the String password to encrypt and store it safely
+            db.session.add(user) # 4. create the user
+            db.session.commit() # Saves pending changes to the table
+            session["user_id"] = user.id  # 5. log them in, user_id is generate by alchemy based on the type specified in models.py
+            return redirect(url_for("home"))
+    return render_template("signup.html", errors=errors, data=data)
 
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
+    errors, data = {}, {}
     if request.method == "POST":
-        # TODO: implement log-in (see the Sessions & Login slides).
-        pass
-    return render_template("login.html", errors={}, data={})
+        errors, email = validate_login(request.form) 
+        data = {"email": email} # Save email in cache
+        if not errors:
+            user = User.query.filter_by(email=email).first() # gets the user row according to submitted email
+            if user is None:
+                errors["password"] = "Wrong email." # Overrides wrong password
+            elif not check_password_hash(user.password_hash, request.form["password"]): # checks the password, hash comparison, never unhashed
+                errors["password"] = "Wrong password."
+            else: # in case right
+                session["user_id"] = user.id # logs their session in
+                return redirect(url_for("home"))
+    return render_template("login.html", errors=errors, data=data) # error case
 
 
 @app.route("/logout")
 def logout():
-    # TODO: end the session (hint: session.clear()), then redirect home.
+    session.clear()
     return redirect(url_for("home"))
 
 
@@ -150,7 +169,7 @@ def favorites():
 
 
 @app.route("/favorites/add", methods=["POST"])
-@login_required
+@login_required # requires login, calls the function that checks for session login
 def favorites_add():
     spot_key = request.form.get("spot_key", "").strip()
     if spot_key:

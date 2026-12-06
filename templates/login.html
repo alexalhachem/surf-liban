@@ -1,6 +1,10 @@
 {% extends "base.html" %}
 {% block title %}Log in{% endblock %}
 {% block content %}
+<!-- NEW: glass panel around the form -->
+<section class="sw-panel sw-auth-panel">
+  <p class="sw-eyebrow">Welcome back</p>
+<!-- /NEW -->
 <h1>Log in</h1>
 <form method="post" action="{{ url_for('login') }}" novalidate class="auth">
   <label for="email">Email</label>
@@ -12,4 +16,7 @@
   <button type="submit">Log in</button>
 </form>
 <p>No account? <a href="{{ url_for('signup') }}">Sign up</a>.</p>
+<!-- NEW: end of panel -->
+</section>
+<!-- /NEW -->
 {% endblock %}

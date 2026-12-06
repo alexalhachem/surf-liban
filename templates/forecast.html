@@ -1,8 +1,19 @@
 {% extends "base.html" %}
 {% block title %}Surf forecast{% endblock %}
 {% block content %}
-<article class="detail">
+<!-- NEW: added class "sw-forecast" -->
+<article class="detail sw-forecast">
+<!-- /NEW -->
+  <!-- NEW: page header panel (back link, subtitle; wraps the original h1 + favorites forms) -->
+  <header class="sw-panel sw-page-head">
+    <div>
+      <a class="sw-back" href="{{ url_for('home') }}">&larr; All spots</a>
+  <!-- /NEW -->
   <h1>{{ spot.name }}</h1>
+  <!-- NEW: subtitle -->
+      <p class="sw-page-head__sub">Surf forecast &middot; next 4 days &middot; daylight hours</p>
+    </div>
+  <!-- /NEW -->
 
   {% if current_user %}
     {% if spot_key in favorite_ids %}
@@ -20,14 +31,32 @@
       </form>
     {% endif %}
   {% else %}
-    <p><a href="{{ url_for('login') }}">Log in</a> to save this spot.</p>
+    <!-- NEW: added class "sw-login-hint" -->
+    <p class="sw-login-hint"><a href="{{ url_for('login') }}">Log in</a> to save this spot.</p>
+    <!-- /NEW -->
   {% endif %}
+  <!-- NEW: end of header panel -->
+  </header>
+  <!-- /NEW -->
 
-  <div id="forecast-days"
+  <!-- NEW: day picker — static/day-picker.js builds the tabs in here (hidden while empty) -->
+  <div class="sw-slot sw-slot--daypicker"></div>
+  <!-- /NEW -->
+
+  <!-- NEW: reserved slot for the chart card, right under the picker (hidden while empty) -->
+  <div class="sw-slot sw-charts"></div>
+  <!-- /NEW -->
+
+  <!-- NEW: added class "sw-days" (id and data- attributes unchanged) -->
+  <div id="forecast-days" class="sw-days"
        data-lat="{{ spot.lat }}"
        data-long="{{ spot.long }}"
        data-spot="{{ spot_key }}">Loading forecast...</div>
+  <!-- /NEW -->
 </article>
 
+<!-- NEW: day picker script (listens for the event forecast.js fires after loading) -->
+<script src="{{ url_for('static', filename='day-picker.js') }}" defer></script>
+<!-- /NEW -->
 <script src="{{ url_for('static', filename='forecast.js') }}" defer></script>
 {% endblock %}

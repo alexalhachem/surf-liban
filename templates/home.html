@@ -1,11 +1,21 @@
 {% extends "base.html" %}
 {% block title %}Surf Window{% endblock %}
 {% block content %}
+<!-- NEW: hero (wraps the original h1 + p) -->
+<section class="sw-hero">
+  <p class="sw-eyebrow">Lebanese coast &middot; 4&#8209;day outlook</p>
 <h1>Surf Window</h1>
-<p>Pick a spot to see how good the surf is over the next 4 days.</p>
-<div class="cards">
+<p class="sw-lead">Pick a spot to see how good the surf is over the next 4 days.</p>
+</section>
+<!-- /NEW -->
+<!-- NEW: spot list (added section, label, classes, coordinates and arrow) -->
+<section class="sw-spots" aria-labelledby="spots-label">
+  <h2 class="sw-section-label" id="spots-label">Spots, north to south</h2>
+<div class="cards sw-spots__grid">
   {% for key, spot in spots.items() %}
-    <a class="card" href="{{ url_for('forecast', spot_key=key) }}"><span>{{ spot.name }}</span></a>
+    <a class="card sw-spot" href="{{ url_for('forecast', spot_key=key) }}"><span class="sw-spot__name">{{ spot.name }}</span><span class="sw-spot__coords" aria-hidden="true">{{ "%.2f"|format(spot.lat) }}&deg; N &middot; {{ "%.2f"|format(spot.long) }}&deg; E</span><span class="sw-spot__go" aria-hidden="true">&rarr;</span></a>
   {% endfor %}
 </div>
+</section>
+<!-- /NEW -->
 {% endblock %}

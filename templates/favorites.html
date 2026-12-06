@@ -1,12 +1,23 @@
 {% extends "base.html" %}
 {% block title %}My Favorites{% endblock %}
 {% block content %}
+<!-- NEW: page wrapper + header panel (wraps the original h1) -->
+<div class="sw-favs">
+<header class="sw-panel sw-page-head">
+  <div>
+<!-- /NEW -->
 <h1>My Favorites</h1>
+<!-- NEW: subtitle -->
+    <p class="sw-page-head__sub">Your saved spots, one tap from the forecast.</p>
+  </div>
+</header>
+<!-- /NEW -->
 {% if favorites %}
-  <div class="cards">
+  <!-- NEW: added classes to the grid, card, link and form -->
+  <div class="cards sw-favs__grid">
     {% for f in favorites %}
-      <div class="card">
-        <a href="{{ url_for('forecast', spot_key=f.spot_key) }}">
+      <div class="card sw-fav">
+        <a class="sw-fav__link" href="{{ url_for('forecast', spot_key=f.spot_key) }}">
           <span>{{ f.spot_name }}</span>
         </a>
         <form method="post" action="{{ url_for('favorites_remove') }}">
@@ -17,7 +28,18 @@
       </div>
     {% endfor %}
   </div>
+  <!-- /NEW -->
 {% else %}
+  <!-- NEW: empty state panel + a way back to the spots -->
+  <div class="sw-panel sw-empty">
+  <!-- /NEW -->
   <p class="empty">No favorites yet. Pick a spot and save it!</p>
+  <!-- NEW -->
+    <a class="btn sw-btn-quiet" href="{{ url_for('home') }}">Browse spots</a>
+  </div>
+  <!-- /NEW -->
 {% endif %}
+<!-- NEW: end of page wrapper -->
+</div>
+<!-- /NEW -->
 {% endblock %}

@@ -28,6 +28,9 @@ async function loadForecast() {
     const data = await res.json();
     if (!data.ok) throw new Error(data.error);
     box.innerHTML = data.html;
+    // NEW: tell day-picker.js the days are now in the page
+    box.dispatchEvent(new CustomEvent("forecast:loaded", { bubbles: true }));
+    // /NEW
   } catch (e) {
     console.error(e);
     box.textContent = "Forecast service is unavailable. Try again later.";

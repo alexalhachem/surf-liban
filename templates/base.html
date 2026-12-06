@@ -5,30 +5,60 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Surf Window{% endblock %}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <!-- NEW: fonts + theme (theme.css loads after style.css so it wins) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Fraunces:opsz,wght,SOFT@9..144,300..600,0..100&display=swap">
+  <link rel="stylesheet" href="{{ url_for('static', filename='theme.css') }}">
+  <!-- /NEW -->
 </head>
-<body>
+<!-- NEW: pick a random background photo on every page load -->
+{% set photos = [
+  {"file": "pexels-jess-vide-5007218.jpg",   "by": "jess-vide",  "id": "5007218"},
+  {"file": "pexels-jess-vide-7502343.jpg",   "by": "jess-vide",  "id": "7502343"},
+  {"file": "pexels-matthardy-1533720.jpg",   "by": "matthardy",  "id": "1533720"},
+  {"file": "pexels-serhattugg-27094858.jpg", "by": "serhattugg", "id": "27094858"},
+] %}
+{% set photo = photos|random %}
+<body style="--bg-photo: url('{{ url_for('static', filename='img/' ~ photo.file) }}');">
+<!-- /NEW -->
   <a class="skip-link" href="#main">Skip to main content</a>
-  <header class="nav">
-    <a class="brand" href="{{ url_for('home') }}">Surf Window</a>
-    <nav aria-label="Main">
-      <a href="{{ url_for('home') }}">Home</a>
+  <!-- NEW: navigation (added classes, wave mark, aria-current; links unchanged) -->
+  <header class="nav sw-nav">
+    <a class="brand sw-brand" href="{{ url_for('home') }}">
+      <svg class="sw-brand__mark" viewBox="0 0 32 20" aria-hidden="true" focusable="false">
+        <path d="M1 13c4 0 4-5 8-5s4 5 8 5 4-5 8-5 4 5 6 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+        <path d="M5 18c3 0 3-2.5 6-2.5s3 2.5 6 2.5 3-2.5 6-2.5 3 2.5 5 2.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" opacity=".45"/>
+      </svg>
+      <span>Surf Window</span>
+    </a>
+    <nav class="sw-nav__links" aria-label="Main">
+      <a href="{{ url_for('home') }}"{% if request.endpoint == 'home' %} aria-current="page"{% endif %}>Home</a>
       {% if current_user %}
-        <a href="{{ url_for('favorites') }}">My Favorites</a>
+        <a href="{{ url_for('favorites') }}"{% if request.endpoint == 'favorites' %} aria-current="page"{% endif %}>My Favorites</a>
         <span class="who">{{ current_user.email }}</span>
         <a href="{{ url_for('logout') }}">Log out</a>
       {% else %}
-        <a href="{{ url_for('login') }}">Log in</a>
-        <a href="{{ url_for('signup') }}">Sign up</a>
+        <a href="{{ url_for('login') }}"{% if request.endpoint == 'login' %} aria-current="page"{% endif %}>Log in</a>
+        <a class="sw-nav__cta" href="{{ url_for('signup') }}"{% if request.endpoint == 'signup' %} aria-current="page"{% endif %}>Sign up</a>
       {% endif %}
     </nav>
   </header>
-  <main id="main" class="container" tabindex="-1">
+  <!-- /NEW -->
+  <!-- NEW: added class "sw-main" -->
+  <main id="main" class="container sw-main" tabindex="-1">
+  <!-- /NEW -->
     {% with messages = get_flashed_messages() %}
       {% if messages %}<div class="flash success" role="alert">{% for m in messages %}<p>{{ m }}</p>{% endfor %}</div>{% endif %}
     {% endwith %}
     {% block content %}{% endblock %}
   </main>
-  <footer class="footer"><p>&copy; Surf Window. Weather data by <a href="https://open-meteo.com/">Open-Meteo.com</a>.</p></footer>
+  <!-- NEW: footer (added class + credit for whichever photo is showing) -->
+  <footer class="footer sw-footer">
+    <p>&copy; Surf Window. Weather data by <a href="https://open-meteo.com/">Open-Meteo.com</a>.</p>
+    <p class="sw-photo-credit">Photo: <a href="https://www.pexels.com/photo/{{ photo.id }}/">@{{ photo.by }} on Pexels</a></p>
+  </footer>
+  <!-- /NEW -->
   <script>
     // Loading state: disable the submit button and show a spinner while the request runs.
     document.querySelectorAll("form").forEach(function (f) {

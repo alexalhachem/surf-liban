@@ -22,7 +22,10 @@ fetch(url)
         let icon = "mild";
         if (t < 18) icon = "cold";
         if (t > 24) icon = "warm";
-        pill.textContent = icon + " Water " + t + "°C";
+        // NEW: the level only colours the dot (CSS: .water-temp[data-level]); it is not shown as text
+        pill.dataset.level = icon;
+        pill.textContent = "Water " + t + "°C";
+        // /NEW
         pill.hidden = false;                     // show only on success
     }
   })

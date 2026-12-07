@@ -43,10 +43,6 @@
   <div class="sw-slot sw-slot--daypicker"></div>
   <!-- /NEW -->
 
-  <!-- NEW: reserved slot for the chart card, right under the picker (hidden while empty) -->
-  <div class="sw-slot sw-charts"></div>
-  <!-- /NEW -->
-
   <!-- NEW: added class "sw-days" (id and data- attributes unchanged) + a friendly loading
        note that forecast.js replaces with the days (or with a "Try again" note on failure) -->
   <div id="forecast-days" class="sw-days"
@@ -65,6 +61,11 @@
   <!-- /NEW -->
 </article>
 
+<!-- NEW: Chart.js (the wave & wind chart under the hourly strip), pinned version + integrity check -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.min.js"
+        integrity="sha384-15+MaZPOQzB6LgzespevqKOM2SRE6r5627BhWsFOtm0OQQS0adbw35Gsmt3mxPVE"
+        crossorigin="anonymous" defer></script>
+<!-- /NEW -->
 <!-- NEW: day picker script (listens for the event forecast.js fires after loading) -->
 <script src="{{ url_for('static', filename='day-picker.js') }}" defer></script>
 <!-- /NEW -->

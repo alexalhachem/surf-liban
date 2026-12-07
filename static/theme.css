@@ -64,6 +64,18 @@
   --hero-glow:      rgba(250, 248, 243, 0.86);
   --hero-glow-blur: 2.5rem;
 
+  /* Icons (tinted through currentColor; a word always sits next to them) */
+  --c-wx-sun:       #c27508;   /* warm amber, 3:1 on white */
+  --c-wx-cloud:     #66798a;   /* soft slate */
+  --c-wx-fog:       #74838f;
+  --c-wx-rain:      #2f76b3;   /* rain blue */
+  --c-wx-storm:     #5a4fa0;   /* storm violet */
+  --wx-size:        1.5rem;    /* the sky icon in the hero card */
+  --icon-in-text:   1.15em;    /* rating and wind icons, sized to the text beside them */
+  --c-wind:         #1d6a75;   /* strong-wind icon (sea) */
+  --chart-h:        14rem;     /* height of the wave & wind chart */
+  --chart-col-min:  3.75rem;   /* narrowest hour column under the chart (phones scroll sideways) */
+
   /* Water temperature dot in the nav */
   --c-temp-cold:    #8fb8e8;   /* icy blue */
   --c-temp-mild:    #5aa9c9;   /* sea blue */
@@ -108,7 +120,8 @@
   --content-reading: 56rem;
   --content-narrow:  28rem;
   --card-min:        14rem;
-  --hour-min:        7.75rem;   /* narrowest hour card (fits a "Dangerous" pill) */
+  --chip-min:        5.5rem;    /* narrowest hour chip (fits "Dangerous") */
+  --daycard-min:     6.75rem;   /* narrowest day card in the picker */
   --chart-min:       20rem;
 
   /* --- Shape, depth, glass, motion --- */
@@ -812,31 +825,36 @@ input[type=text] {
   border-radius: var(--radius-l);
 }
 
-/* ===== NEW: forecast — one day card ===== */
-/* Calm hierarchy: summary first (date, rating, waves, best window), then hour
-   cards where the wave height is the biggest thing. Spacing instead of borders. */
+/* ===== NEW: forecast — selected day (hero card + hourly strip) ===== */
+/* <section class="sw-day day">: a hero card with the answer first, an hourly strip
+   you can swipe, then room for the chart and detail tiles (.sw-day__more). */
 .sw-day {
-  container: day / inline-size;          /* hour cards adapt to the card's own width */
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-m);
-  background: var(--c-glass-strong);     /* a touch more opaque: small text stays readable on any photo */
-}
-
-/* --- Summary --- */
-.sw-day__summary {
+  container: day / inline-size;          /* the hero card adapts to its own width */
   display: flex;
   flex-direction: column;
   gap: var(--space-s);
+  min-width: 0;
 }
-.sw-day__title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2xs) var(--space-xs);
-  font-size: var(--step-2);
+.sw-now,
+.sw-hourly { background: var(--c-glass-strong); }   /* a touch more opaque: small text stays readable */
+
+/* --- Hero card --- */
+.sw-now {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas:
+    "date     sky"
+    "answer   sky"
+    "sentence sentence"
+    "facts    facts";
+  align-items: start;
+  gap: 0 var(--space-s);
 }
-.sw-day__title > .sw-rating { font-size: var(--step-0); }
+.sw-now__date {
+  grid-area: date;
+  font-size: var(--step-1);
+  color: var(--c-ink-soft);
+}
 /* "Today" / "Tomorrow" get the calendar date beside them, smaller */
 .sw-day__when {
   font-family: var(--font-body);
@@ -844,25 +862,71 @@ input[type=text] {
   font-weight: var(--weight-medium);
   letter-spacing: 0;
   color: var(--c-ink-soft);
-}   /* the day's verdict, easy to spot */
-.sw-day__score {
-  font-family: var(--font-body);
-  font-size: var(--step--1);
-  font-weight: var(--weight-medium);
-  letter-spacing: 0;
-  color: var(--c-ink-soft);
-  font-variant-numeric: tabular-nums;
 }
-
-.sw-day__facts {
-  margin: 0;
+/* The big answer: "Good · 1.2 m". The word is in the rating's ink colour, with its dot. */
+.sw-now__answer {
+  grid-area: answer;
+  margin: var(--space-3xs) 0 0;
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-s) var(--space-xl);
+  align-items: baseline;
+  gap: 0 var(--space-2xs);
+  font-family: var(--font-display);
+  font-variation-settings: var(--font-display-soft);
+  font-size: min(var(--step-4), 9cqi);    /* icon + "Dangerous · 2.7 m" fits on one line from 320 px */
+  line-height: var(--leading-tight);
+  letter-spacing: var(--tracking-tight);
+  color: var(--c-ink);
 }
-.sw-fact { display: flex; flex-direction: column; gap: var(--space-3xs); }
+.sw-now__rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  color: var(--_r-ink, var(--c-ink));          /* the rating classes set --_r-ink and --_r-dot */
+}
+.sw-now__rating::before {
+  content: "";
+  flex: none;
+  width: 0.32em;
+  height: 0.32em;
+  border-radius: 50%;
+  background: var(--_r-dot, var(--r-none-dot));
+}
+.sw-now__dot { color: var(--c-ink-faint); }
+.sw-now__wave { font-variant-numeric: tabular-nums; white-space: nowrap; }   /* "· 2.7 m" stays together */
+.sw-now__unit { font-size: 0.5em; letter-spacing: 0; color: var(--c-ink-soft); }
+
+/* Sky: a small icon + one word, top right. The only weather icon on the page. */
+.sw-now__sky {
+  grid-area: sky;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  font-size: var(--step--1);
+  font-weight: var(--weight-medium);
+  color: var(--c-ink-soft);
+  white-space: nowrap;
+}
+
+.sw-now__sentence {
+  grid-area: sentence;
+  margin: var(--space-s) 0 0;
+  max-width: var(--measure-lead);
+  font-size: var(--step-0);
+  color: var(--c-ink);
+}
+.sw-now__sentence:empty { display: none; }
+
+.sw-now__facts {
+  grid-area: facts;
+  margin: var(--space-m) 0 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5rem), 1fr));
+  gap: var(--space-s);
+}
+.sw-fact { display: flex; flex-direction: column; gap: var(--space-3xs); min-width: 0; }
 .sw-fact dt,
-.sw-day__sub {
+.sw-hourly__title {
   font-family: var(--font-body);
   font-size: var(--step--2);
   font-weight: var(--weight-bold);
@@ -877,82 +941,162 @@ input[type=text] {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3xs) var(--space-2xs);
-  font-size: var(--step-1);
+  font-size: var(--step-0);
   font-weight: var(--weight-medium);
   line-height: var(--leading-snug);
   color: var(--c-ink);
   font-variant-numeric: tabular-nums;
 }
-.sw-fact dd .sw-rating { font-size: var(--step--1); }
+.sw-fact dd .sw-rating { font-size: var(--step--2); }
+/* Strong wind: the icon flows inline before the words, which wrap under it if needed */
+.sw-fact dd:has(> .sw-icon--wind) { display: block; }
+.sw-fact dd > .sw-icon--wind { vertical-align: -0.2em; margin-right: var(--space-3xs); }
 
-/* "Hour by hour" label sits closer to its cards than to the summary */
-.sw-day__sub { margin: 0 0 calc(var(--space-2xs) - var(--space-m)); }
+/* Narrow cards (phones): the icon moves up beside the date, so the answer gets the full width */
+@container day (max-width: 30rem) {
+  .sw-now {
+    grid-template-areas:
+      "date     sky"
+      "answer   answer"
+      "sentence sentence"
+      "facts    facts";
+    align-items: center;
+  }
+}
 
-/* --- Hour cards --- */
-.sw-hours {
+/* --- Hourly strip: swipe sideways; the page itself never scrolls sideways --- */
+.sw-hourly {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+.sw-hourly__title { margin: 0; }
+.sw-hourly__strip {
   list-style: none;
   margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--hour-min)), 1fr));
-  gap: var(--space-xs);
+  padding: var(--space-3xs);
+  display: flex;
+  gap: var(--space-2xs);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: var(--space-3xs);
+  scrollbar-width: thin;
+  scrollbar-color: var(--c-sea-edge) transparent;
+  border-radius: var(--radius-m);
 }
-.sw-hour {
-  display: grid;
-  grid-template-areas: "time" "wave" "rating" "wind";
-  justify-items: start;
-  align-content: start;
-  padding: var(--space-xs);
+.sw-chip {
+  flex: 1 0 var(--chip-min);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3xs);
+  padding: var(--space-xs) var(--space-3xs);
   background: var(--c-tile);
-  border-radius: var(--radius-m);         /* no outline: the soft fill is enough */
+  border-radius: var(--radius-m);
+  scroll-snap-align: start;
   line-height: var(--leading-snug);
 }
-.sw-hour__time {
-  grid-area: time;
+.sw-chip__time {
   font-size: var(--step--1);
   font-weight: var(--weight-medium);
   color: var(--c-ink-soft);
   font-variant-numeric: tabular-nums;
 }
-.sw-hour__wave {
-  grid-area: wave;
-  margin-block: var(--space-3xs) var(--space-2xs);
-  font-size: var(--step-2);
+.sw-chip__wave {
+  font-size: var(--step-1);
   font-weight: var(--weight-bold);
-  line-height: var(--leading-tight);
   letter-spacing: var(--tracking-tight);
   color: var(--c-ink);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
-.sw-hour__unit {
-  font-size: var(--step--1);
+.sw-chip__unit {
+  font-size: var(--step--2);
   font-weight: var(--weight-medium);
   letter-spacing: 0;
   color: var(--c-ink-soft);
 }
-.sw-hour .sw-rating { grid-area: rating; font-size: var(--step--2); }
-.sw-hour__wind {
-  grid-area: wind;
-  margin-top: var(--space-2xs);
+/* Rating in a chip: just the dot + word (no pill), coloured text from the rating */
+.sw-chip .sw-rating {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: var(--step--2);
+}
+.sw-chip__wind {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3xs);
   font-size: var(--step--2);
   color: var(--c-ink-soft);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
-.sw-hour__speed { white-space: nowrap; }
 
-/* Phones: one hour per row, so the wave heights line up in a single column.
-   Time + rating on top, wave height + wind below. 24rem = the card's inner width
-   on a ~480 px screen; wider than that, the hours become cards. */
-@container day (max-width: 24rem) {
-  .sw-hours { grid-template-columns: 1fr; gap: var(--space-2xs); }
-  .sw-hour {
-    grid-template-columns: auto 1fr;
-    grid-template-areas: "time rating" "wave wind";
-    align-items: baseline;
-    column-gap: var(--space-s);
-  }
-  .sw-hour .sw-rating { justify-self: end; align-self: center; }
-  .sw-hour__wave { margin-block: var(--space-3xs) 0; }
-  .sw-hour__wind { justify-self: end; text-align: end; margin-top: 0; }
+/* Room for the chart and detail tiles: sits right under the hourly strip */
+.sw-day__more { min-width: 0; }
+
+/* ===== NEW: icons (sky, surf ratings, strong wind) ===== */
+/* Each icon is a <span>; its file from static/img/icons/ is used as a mask, so the icon
+   takes the text colour (currentColor) and CSS tints it. Icons are pictures, not controls:
+   no pointer events, no hover, and a word always sits next to them. */
+.sw-wx,
+.sw-icon {
+  display: inline-block;
+  flex: none;
+  background-color: currentColor;
+  -webkit-mask: center / contain no-repeat;
+          mask: center / contain no-repeat;
+  pointer-events: none;
+}
+
+/* Sky (hero card only) */
+.sw-wx { width: var(--wx-size); height: var(--wx-size); color: var(--c-wx-cloud); }
+.sw-wx--sunny             { color: var(--c-wx-sun);   -webkit-mask-image: url("img/icons/sunny.svg");             mask-image: url("img/icons/sunny.svg"); }
+.sw-wx--partly_cloudy_day { color: var(--c-wx-sun);   -webkit-mask-image: url("img/icons/partly_cloudy_day.svg"); mask-image: url("img/icons/partly_cloudy_day.svg"); }
+.sw-wx--cloud             { color: var(--c-wx-cloud); -webkit-mask-image: url("img/icons/cloud.svg");             mask-image: url("img/icons/cloud.svg"); }
+.sw-wx--foggy             { color: var(--c-wx-fog);   -webkit-mask-image: url("img/icons/foggy.svg");             mask-image: url("img/icons/foggy.svg"); }
+.sw-wx--rainy             { color: var(--c-wx-rain);  -webkit-mask-image: url("img/icons/rainy.svg");             mask-image: url("img/icons/rainy.svg"); }
+.sw-wx--thunderstorm      { color: var(--c-wx-storm); -webkit-mask-image: url("img/icons/thunderstorm.svg");      mask-image: url("img/icons/thunderstorm.svg"); }
+
+/* Surf ratings and strong wind: sized to the text they sit in */
+.sw-icon { width: var(--icon-in-text); height: var(--icon-in-text); }
+.sw-icon--poor    { -webkit-mask-image: url("img/icons/poor.svg");    mask-image: url("img/icons/poor.svg"); }
+.sw-icon--waves   { -webkit-mask-image: url("img/icons/waves.svg");   mask-image: url("img/icons/waves.svg"); }
+.sw-icon--surfing { -webkit-mask-image: url("img/icons/surfing.svg"); mask-image: url("img/icons/surfing.svg"); }
+.sw-icon--tsunami { -webkit-mask-image: url("img/icons/tsunami.svg"); mask-image: url("img/icons/tsunami.svg"); }
+.sw-icon--wind    { -webkit-mask-image: url("img/icons/wind.svg");    mask-image: url("img/icons/wind.svg"); color: var(--c-wind); }
+
+/* Flat: flat.svg is three equal bars, which reads as a menu button. Two extra mask layers
+   make it calm water instead: a slanted cut shortens each lower line, and a top-to-bottom
+   fade makes each one lighter (long and solid, shorter, shortest and faint). */
+.sw-icon--flat {
+  -webkit-mask-image:
+    url("img/icons/flat.svg"),
+    linear-gradient(130deg, #000 62%, transparent 62%),
+    linear-gradient(#000 40%, rgba(0, 0, 0, 0.6) 40% 62%, rgba(0, 0, 0, 0.35) 62%);
+          mask-image:
+    url("img/icons/flat.svg"),
+    linear-gradient(130deg, #000 62%, transparent 62%),
+    linear-gradient(#000 40%, rgba(0, 0, 0, 0.6) 40% 62%, rgba(0, 0, 0, 0.35) 62%);
+  -webkit-mask-size: contain, 100% 100%, 100% 100%;
+          mask-size: contain, 100% 100%, 100% 100%;
+  -webkit-mask-composite: source-in, source-in;   /* keep only where all layers overlap */
+          mask-composite: intersect;
+}
+
+/* A rating's icon takes the rating's colour and replaces its plain dot */
+.sw-rating > .sw-icon,
+.sw-now__rating > .sw-icon { color: var(--_r-dot); }
+.sw-rating.has-icon::before,
+.sw-now__rating.has-icon::before { display: none; }
+.sw-now__rating > .sw-icon { width: 0.72em; height: 0.72em; }   /* in the big hero answer */
+
+/* Windows high contrast: draw the icons in the system text colour */
+@media (forced-colors: active) {
+  .sw-wx, .sw-icon { forced-color-adjust: none; background-color: CanvasText; }
 }
 
 /* ===== NEW: rating badges (word + colour, never colour alone) ===== */
@@ -1002,11 +1146,8 @@ input[type=text] {
 /* The skeleton's [hidden] rule loses to .sw-day's display:flex, so restate it */
 .day[hidden] { display: none; }
 
-/* The picker stays reachable while scrolling through a long day */
+/* The picker sits above the selected day (a week overview; not sticky, the cards are tall) */
 .sw-slot--daypicker {
-  position: sticky;
-  top: var(--space-2xs);
-  z-index: 2;
   min-width: 0;
 }
 
@@ -1102,6 +1243,23 @@ input[type=text] {
   border: 0;
 }
 
+/* ===== NEW: day picker as mini day cards ===== */
+/* Each tab: label, weather icon, rating pill, wave range. Four share the row;
+   on small screens they keep a minimum width and the strip scrolls sideways. */
+.sw-daytab {
+  flex: 1 0 var(--daycard-min);
+  flex-direction: column;
+  gap: var(--space-3xs);
+  padding: var(--space-xs) var(--space-2xs);
+}
+.sw-daytab__label { font-size: var(--step--1); }
+.sw-daytab__waves {
+  font-size: var(--step--1);
+  font-weight: var(--weight-medium);
+  color: var(--c-ink);
+  font-variant-numeric: tabular-nums;
+}
+
 /* ===== NEW: ready for later — chart cards ===== */
 /* Usage: <div class="sw-chart-card sw-panel"><h3 class="sw-chart-card__title">Wave height</h3>
             <div class="sw-chart-card__plot"> chart here </div></div> */
@@ -1120,6 +1278,85 @@ input[type=text] {
   color: var(--c-ink-faint);
 }
 .sw-chart-card__plot { width: 100%; aspect-ratio: 16 / 9; min-height: 0; }
+
+/* ===== NEW: wave & wind chart ===== */
+/* Drawn by drawChart() in day-picker.js into the selected day's .sw-day__more slot.
+   The table under the canvas is moved under the plot area by the chart itself
+   (--plot-left / --plot-width), so each column sits exactly under its point. */
+.sw-chart {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  background: var(--c-glass-strong);
+}
+.sw-chart__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2xs) var(--space-s);
+}
+.sw-chart__legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3xs) var(--space-s);
+  font-size: var(--step--2);
+  color: var(--c-ink-soft);
+}
+.sw-chart__legend li { display: inline-flex; align-items: center; gap: var(--space-3xs); }
+.sw-chart__key { display: inline-block; width: 1rem; height: 0.625rem; border-radius: 3px; }
+.sw-chart__key--waves {
+  background: linear-gradient(90deg, var(--r-poor-dot), var(--r-fair-dot), var(--r-good-dot));
+  opacity: 0.55;
+}
+.sw-chart__key--wind { height: 0; border-top: var(--border-w-strong) dashed var(--c-ink-soft); border-radius: 0; }
+.sw-chart__key--best { background: var(--c-sea-tint); box-shadow: inset 0 0 0 var(--border-w) var(--c-sea-edge); }
+
+/* Chart + table scroll sideways together on small screens; the page never does */
+.sw-chart__scroll {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--c-sea-edge) transparent;
+  border-radius: var(--radius-m);
+}
+.sw-chart__inner { min-width: calc(var(--hours, 12) * var(--chart-col-min) + 4rem); }   /* + room for both axes */
+.sw-chart__canvas { position: relative; height: var(--chart-h); }
+
+.sw-chart__table {
+  table-layout: fixed;                  /* equal columns, like the chart's */
+  border-collapse: collapse;
+  margin: var(--space-2xs) 0 0 var(--plot-left, 0);
+  width: var(--plot-width, 100%);
+  font-size: var(--step--2);
+  line-height: var(--leading-snug);
+  text-align: center;
+  color: var(--c-ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+.sw-chart__table th,
+.sw-chart__table td { padding: var(--space-3xs) 2px; vertical-align: middle; }
+.sw-chart__table th { font-weight: var(--weight-medium); color: var(--c-ink); }                    /* time */
+.sw-chart__table tbody tr:nth-child(2) td { font-weight: var(--weight-bold); color: var(--c-ink); } /* waves */
+.sw-chart__table .is-best { background: var(--c-sea-tint); }                                       /* same band as the chart */
+/* Rating in a column: icon above the word, no pill (like the hour chips) */
+.sw-chart__table .sw-rating {
+  flex-direction: column;
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 0.92em;                    /* "Dangerous" fits a ~60 px column */
+  font-weight: var(--weight-medium);
+  white-space: normal;
+  overflow-wrap: anywhere;              /* never runs into the next column */
+}
+.sw-chart__wind { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; }
+.sw-chart__marks { display: inline-flex; align-items: center; gap: 2px; color: var(--c-sea); }
+.sw-chart__arrow { width: var(--icon-in-text); height: var(--icon-in-text); }
 
 /* ===== NEW: favorites ===== */
 .sw-favs {

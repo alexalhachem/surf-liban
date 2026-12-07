@@ -34,8 +34,8 @@ async function loadForecast() {
     const data = await res.json();
     if (!data.ok) throw new Error(data.error);
     box.innerHTML = data.html;
-    // NEW: tell day-picker.js the days are now in the page
-    box.dispatchEvent(new CustomEvent("forecast:loaded", { bubbles: true }));
+    // NEW: tell day-picker.js the days are now in the page (and hand it the data)
+    box.dispatchEvent(new CustomEvent("forecast:loaded", { bubbles: true, detail: { days: data.days } }));
     // /NEW
   } catch (e) {
     console.error(e);

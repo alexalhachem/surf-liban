@@ -1,43 +1,47 @@
 {% for day in days %}
-  <!-- NEW: each day is a glass card; ratings get a word + colour badge (same Jinja values as before).
-       class "day" + data-date let day-picker.js show one day at a time -->
-  <section class="sw-panel sw-day day" data-date="{{ day.date }}">
-  <!-- /NEW -->
-  <!-- NEW: day summary: date + day rating, then waves and best window as label/value pairs.
-       The <time> keeps the raw date; day-picker.js shows it as "Today", "Tomorrow" or "Tue 8 Dec". -->
-  <header class="sw-day__summary">
-  <h2 class="sw-day__title"><time class="sw-day__date" datetime="{{ day.date }}">{{ day.date }}</time> <span class="sw-rating sw-rating--{{ day.rating.label|lower }}">{{ day.rating.label }}</span>{% if day.rating.score is not none %} <span class="sw-day__score">score {{ day.rating.score }}</span>{% endif %}</h2>
-  <dl class="sw-day__facts">
-  {% if day.waves %}
-    <div class="sw-fact">
-      <dt>Waves</dt>
-      <dd>{% if day.waves.min == day.waves.max %}{{ day.waves.max }} m{% else %}{{ day.waves.min }} to {{ day.waves.max }} m{% endif %}</dd>
+  <!-- NEW: one day = a hero card (the answer first) + an hourly strip + room for the chart and
+       detail tiles. class "day" + data-date let day-picker.js show one day at a time; it also
+       fills in what comes from the hourly data (sky icon + word, air/water temperature, wind in
+       words, the one-line summary) and adds the surf-rating and strong-wind icons. -->
+  <section class="sw-day day" data-date="{{ day.date }}">
+    <div class="sw-panel sw-now">
+      <h2 class="sw-now__date"><time class="sw-day__date" datetime="{{ day.date }}">{{ day.date }}</time></h2>
+      <p class="sw-now__answer">
+        <span class="sw-now__rating sw-rating--{{ day.rating.label|lower }}">{{ day.rating.label }}</span>
+        {%- if day.waves %} <span class="sw-now__wave"><span class="sw-now__dot" aria-hidden="true">&middot;</span> {{ day.waves.max }}<span class="sw-now__unit"> m</span></span>{% endif %}
+      </p>
+      <div class="sw-now__sky"></div>
+      <p class="sw-now__sentence"></p>
+      <dl class="sw-now__facts">
+        <div class="sw-fact"><dt>Air</dt><dd data-fact="air">&ndash;</dd></div>
+        <div class="sw-fact"><dt>Water</dt><dd data-fact="water">&ndash;</dd></div>
+        <div class="sw-fact"><dt>Wind</dt><dd data-fact="wind">&ndash;</dd></div>
+        <div class="sw-fact">
+          <dt>Best window</dt>
+          <dd>{% if day.window %}{% if day.window.start == day.window.end %}{{ day.window.start }} only{% else %}{{ day.window.start }} to {{ day.window.end }}{% endif %}
+            <span class="sw-rating sw-rating--{{ day.window.rating|lower }}">{{ day.window.rating }}</span>{% else %}No surfable hours{% endif %}</dd>
+        </div>
+      </dl>
     </div>
-  {% endif %}
-  {% if day.window %}
-    <div class="sw-fact">
-      <dt>Best window</dt>
-      <dd>{% if day.window.start == day.window.end %}{{ day.window.start }} only{% else %}{{ day.window.start }} to {{ day.window.end }}{% endif %}
-        <span class="sw-rating sw-rating--{{ day.window.rating|lower }}">{{ day.window.rating }}</span></dd>
+
+    <div class="sw-panel sw-hourly">
+      <h3 class="sw-hourly__title" id="hours-{{ day.date }}">Hour by hour</h3>
+      <ol class="sw-hourly__strip" role="list" tabindex="0" aria-labelledby="hours-{{ day.date }}">
+        {% for h in day.hours %}
+          {% if h.time[11:13]|int >= 6 and h.time[11:13]|int <= 17 %}
+            <li class="sw-chip">
+              <span class="sw-chip__time">{{ h.time[11:16] }}</span>
+              <span class="sw-chip__wave">{% if h.wave_height is not none %}{{ "%.1f"|format(h.wave_height) }}<span class="sw-chip__unit"> m</span>{% else %}&ndash;{% endif %}</span>
+              <span class="sw-rating sw-rating--{{ h.rating|lower }}">{{ h.rating }}</span>
+              {% if h.wind_speed is not none %}<span class="sw-chip__wind" data-speed="{{ h.wind_speed }}">{{ "%.0f"|format(h.wind_speed) }} km/h</span>{% endif %}
+            </li>
+          {% endif %}
+        {% endfor %}
+      </ol>
     </div>
-  {% endif %}
-  </dl>
-  </header>
-  <!-- /NEW -->
-  <!-- NEW: hour cards: wave height is the hero, time secondary, wind smallest -->
-  <h3 class="sw-day__sub">Hour by hour</h3>
-  <ul class="sw-hours">
-    {% for h in day.hours %}
-      {% if h.time[11:13]|int >= 6 and h.time[11:13]|int <= 17 %}
-        <li class="sw-hour">
-          <span class="sw-hour__time">{{ h.time[11:16] }}</span>
-          <span class="sw-rating sw-rating--{{ h.rating|lower }}">{{ h.rating }}</span>
-          {% if h.wave_height is not none %}<span class="sw-hour__wave">{{ "%.1f"|format(h.wave_height) }}<span class="sw-hour__unit"> m</span></span>{% endif %}
-          {% if h.wind_speed is not none %}<span class="sw-hour__wind">{% if h.wind_label != "Unavailable" %}{{ h.wind_label }} {% endif %}<span class="sw-hour__speed">{{ "%.0f"|format(h.wind_speed) }} km/h</span></span>{% endif %}
-        </li>
-      {% endif %}
-    {% endfor %}
-  </ul>
+
+    <!-- room for the chart and the detail tiles (hidden while empty) -->
+    <div class="sw-slot sw-charts sw-day__more"></div>
   </section>
   <!-- /NEW -->
 {% endfor %}

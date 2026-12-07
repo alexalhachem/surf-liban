@@ -1357,15 +1357,50 @@ button[type=submit],
   }
 }
 
-/* ===== NEW: word-by-word typing ===== */
-.sw-hero .sw-lead {
-  min-height: 3.2em;          /* room for two lines, so the page doesn't jump */
+/* ===== NEW: typing polish ===== */
+/* The home lead line, typed word by word by hero-lines.js, which also sets the
+   timing variables --type-step, --type-in-dur and --type-out-dur on the lead.
+   Every line also sits invisibly in the same grid cell (.sw-typing__sizer), so the
+   lead is always as tall as its longest line: nothing on the page jumps. */
+:root {
+  --type-rise:      0.34em;   /* how far a word drifts up as it arrives */
+  --type-drift-out: -0.24em;  /* and up again as the line leaves */
+  --type-blur:      6px;      /* soft focus at the start of the entrance */
+  --type-ease-in:   cubic-bezier(0.22, 1, 0.36, 1);    /* quick start, long gentle settle */
+  --type-ease-out:  cubic-bezier(0.55, 0, 0.8, 0.25);  /* unhurried start, then away */
 }
-.sw-hero .sw-lead .word {
+
+.sw-hero .sw-lead.sw-typing {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);   /* never wider than the lead's own measure */
+  position: relative;                      /* keeps the screen-reader copy inside */
+}
+.sw-typing > .sw-typing__sizer,
+.sw-typing > .sw-typing__line { grid-area: 1 / 1; }
+.sw-typing__sizer { visibility: hidden; }  /* takes up room; never seen or read */
+
+.sw-word {
+  display: inline-block;                   /* lets it drift; stays on the text baseline */
   opacity: 0;
-  animation: word-in 0.4s ease forwards;
+  transform: translateY(var(--type-rise));
+  filter: blur(var(--type-blur));
 }
-@keyframes word-in {
-  from { opacity: 0; transform: translateY(0.3em); }
-  to   { opacity: 1; transform: none; }
+.sw-typing__line.is-in > .sw-word {
+  opacity: 1;
+  transform: none;
+  filter: none;
+  transition:
+    opacity   var(--type-in-dur) var(--type-ease-in),
+    transform var(--type-in-dur) var(--type-ease-in),
+    filter    var(--type-in-dur) var(--type-ease-in);
+  transition-delay: calc(var(--i, 0) * var(--type-step));
+}
+.sw-typing__line.is-out > .sw-word {
+  opacity: 0;
+  transform: translateY(var(--type-drift-out));
+  filter: blur(calc(var(--type-blur) / 2));
+  transition:
+    opacity   var(--type-out-dur) var(--type-ease-out),
+    transform var(--type-out-dur) var(--type-ease-out),
+    filter    var(--type-out-dur) var(--type-ease-out);
 }

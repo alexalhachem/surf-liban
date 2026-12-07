@@ -37,49 +37,77 @@
     });
   }
 
-  // Smooth curve through the points (Catmull-Rom turned into cubic Béziers).
-  function smoothPath(p) {
-    var d = "M" + p[0].x + " " + p[0].y;
+  // Smooth curve through the points (Catmull-Rom turned into cubic Béziers),
+  // sampled about 1 px apart in plain arithmetic. (The SVG getPointAtLength API
+  // was far too slow here: each redraw froze the page and stuttered the hero text.)
+  function curvePoints(p) {
+    var out = [{ x: p[0].x, y: p[0].y }];
     for (var i = 0; i < p.length - 1; i++) {
       var p0 = p[i - 1] || p[i], p1 = p[i], p2 = p[i + 1], p3 = p[i + 2] || p2;
-      d += " C" + (p1.x + (p2.x - p0.x) / 6) + " " + (p1.y + (p2.y - p0.y) / 6) +
-           " " + (p2.x - (p3.x - p1.x) / 6) + " " + (p2.y - (p3.y - p1.y) / 6) +
-           " " + p2.x + " " + p2.y;
+      var c1x = p1.x + (p2.x - p0.x) / 6, c1y = p1.y + (p2.y - p0.y) / 6;
+      var c2x = p2.x - (p3.x - p1.x) / 6, c2y = p2.y - (p3.y - p1.y) / 6;
+      var n = Math.max(8, Math.ceil(Math.hypot(p2.x - p1.x, p2.y - p1.y)));
+      for (var k = 1; k <= n; k++) {
+        var t = k / n, u = 1 - t;
+        var a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, e = t * t * t;
+        out.push({ x: a * p1.x + b * c1x + c * c2x + e * p2.x,
+                   y: a * p1.y + b * c1y + c * c2y + e * p2.y });
+      }
     }
-    return d;
+    return out;
+  }
+
+  // Distance along the curve at each sample.
+  function lengths(pts) {
+    var lens = [0];
+    for (var i = 1; i < pts.length; i++) {
+      lens.push(lens[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
+    }
+    return lens;
+  }
+
+  // The point at distance s along the curve.
+  function pointAt(pts, lens, s) {
+    var lo = 0, hi = lens.length - 1;
+    if (s <= 0) return pts[0];
+    if (s >= lens[hi]) return pts[hi];
+    while (hi - lo > 1) { var mid = (lo + hi) >> 1; if (lens[mid] <= s) lo = mid; else hi = mid; }
+    var f = (s - lens[lo]) / ((lens[hi] - lens[lo]) || 1);
+    return { x: pts[lo].x + (pts[hi].x - pts[lo].x) * f, y: pts[lo].y + (pts[hi].y - pts[lo].y) * f };
   }
 
   // Walk along the smooth curve and ripple it sideways: a gentle wave line.
-  function wavyLine(guide, shift) {
-    var total = guide.getTotalLength(), d = "";
+  function wavyLine(pts, lens, shift) {
+    var total = lens[lens.length - 1], d = "";
     for (var s = 0; s <= total; s += STEP) {
-      var a = guide.getPointAtLength(Math.max(0, s - 1));
-      var b = guide.getPointAtLength(Math.min(total, s + 1));
+      var a = pointAt(pts, lens, Math.max(0, s - 1));
+      var b = pointAt(pts, lens, Math.min(total, s + 1));
       var len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
       var nx = -(b.y - a.y) / len, ny = (b.x - a.x) / len;   // normal pointing west (left)
       var off = shift + WAVE_AMPLITUDE * Math.sin((2 * Math.PI * s) / WAVE_LENGTH);
-      var pt = guide.getPointAtLength(s);
+      var pt = pointAt(pts, lens, s);
       d += (s ? " L" : "M") + (pt.x + nx * off).toFixed(1) + " " + (pt.y + ny * off).toFixed(1);
     }
     return d;
   }
 
+  var drawnFor = "";   // size + marker positions of the current drawing
   function drawLine() {
     var w = route.clientWidth, h = route.clientHeight;
     if (!w || !h) return;
+    var markers = markerPoints();
+    var key = w + "x" + h + ":" + markers.map(function (m) { return m.x.toFixed(1) + "," + m.y.toFixed(1); }).join(" ");
+    if (key === drawnFor) return;                 // nothing moved: keep the line as it is
+    drawnFor = key;
+    var pts = curvePoints(markers), lens = lengths(pts);
     svg.setAttribute("viewBox", "0 0 " + w + " " + h);
     svg.innerHTML = "";
-    var guide = document.createElementNS(SVG_NS, "path");
-    guide.setAttribute("d", smoothPath(markerPoints()));
-    guide.setAttribute("fill", "none");
-    svg.appendChild(guide);                       // must be in the page to be measured
     var echo = document.createElementNS(SVG_NS, "path");
     echo.setAttribute("class", "sw-coast__echo");
-    echo.setAttribute("d", wavyLine(guide, ECHO_OFFSET));
+    echo.setAttribute("d", wavyLine(pts, lens, ECHO_OFFSET));
     var main = document.createElementNS(SVG_NS, "path");
     main.setAttribute("class", "sw-coast__wave");
-    main.setAttribute("d", wavyLine(guide, 0));
-    svg.removeChild(guide);
+    main.setAttribute("d", wavyLine(pts, lens, 0));
     svg.appendChild(echo);
     svg.appendChild(main);
   }

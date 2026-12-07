@@ -1958,3 +1958,85 @@ body:has(.sw-forecast) :is(.nav.sw-nav, .footer.sw-footer) {
 .sw-flag:disabled { background: var(--c-glass-strong); opacity: var(--opacity-disabled); cursor: progress; transform: none; }
 .sw-flag.is-saved:disabled { background: var(--c-sea-deep); }
 .sw-flag.loading::after { display: none; }
+
+/* ===== NEW: forecast — wide-screen dashboard (1100px and up) ===== */
+/* From 1100px the selected day reads as a dashboard instead of one long column:
+     [ hero: the answer as a big number | the chart + its rows (wider)  ]
+     [ the four detail tiles, 2 x 2, under both columns                  ]
+   The tiles stay full width: in a ~300px left column each would be ~140px wide,
+   far too narrow for their compass + words, so they keep their design under both.
+   Both columns share their top and bottom edges: the chart's plot grows to the
+   row's height and the hero keeps its facts at its foot. One gap everywhere.
+   Below 1100px nothing here applies: phones and tablets stack as before. */
+@media (min-width: 68.75rem) {
+  .sw-day {
+    display: grid;
+    grid-template-columns: minmax(18rem, 1fr) minmax(0, 2.6fr);
+    grid-template-areas:
+      "hero  chart"
+      "tiles tiles";
+    align-items: stretch;
+    gap: var(--space-s);
+  }
+  .sw-day > .sw-now { grid-area: hero; }
+  .sw-day > .sw-day__more { grid-area: chart; display: flex; flex-direction: column; min-width: 0; }
+  .sw-day > .sw-tiles { grid-area: tiles; }
+
+  /* Hero: date + sky, then the wave height as the big number with the rating under
+     it, the summary, and the facts at the card's foot */
+  .sw-day > .sw-now {
+    container: hero / inline-size;
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+      "date     sky"
+      "answer   answer"
+      "sentence sentence"
+      "facts    facts";
+    grid-template-rows: auto auto auto 1fr;
+    align-items: center;
+  }
+  .sw-day > .sw-now .sw-now__answer {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-2xs);
+    margin-top: var(--space-s);
+    font-size: var(--step-2);
+  }
+  .sw-day > .sw-now .sw-now__wave {
+    order: -1;                                   /* the number first, like a big temperature */
+    font-size: clamp(3.5rem, 24cqi, 6rem);
+    font-weight: var(--weight-regular);
+    line-height: 0.95;
+    letter-spacing: -0.03em;
+  }
+  .sw-day > .sw-now .sw-now__dot { display: none; }
+  .sw-day > .sw-now .sw-now__unit { font-size: 0.4em; margin-left: 0.08em; letter-spacing: 0; }
+  .sw-day > .sw-now .sw-now__sentence { margin-top: var(--space-xs); }
+  .sw-day > .sw-now .sw-now__facts { align-self: end; }
+
+  /* Chart: the card fills the column's height; its plot takes the extra room
+     (the canvas is taken out of the flow, so it never pushes the row taller) */
+  .sw-day__more > .sw-chart {
+    --chart-col-min: 3.125rem;                   /* 12 hours fit the column from 1100px, no sideways scroll */
+    flex: 1;
+  }
+  .sw-day__more > .sw-chart .sw-chart__scroll { flex: 1; display: flex; flex-direction: column; }
+  .sw-day__more > .sw-chart .sw-chart__inner { flex: 1; display: flex; flex-direction: column; }
+  .sw-day__more > .sw-chart .sw-chart__canvas { flex: 1 0 var(--chart-h); height: auto; }
+  .sw-day__more > .sw-chart .sw-chart__canvas > canvas { position: absolute; inset: 0; }
+}
+/* 1100-1279px: the chart's column is at its narrowest, so the chart card's sides are
+   a little tighter and the hour rows' text a touch smaller (12 columns, no scrolling) */
+@media (min-width: 68.75rem) and (max-width: 79.99rem) {
+  .sw-day__more > .sw-chart { padding-inline: var(--space-s); }
+  .sw-day__more > .sw-chart .sw-chart__table { font-size: 0.6875rem; }
+  .sw-day__more > .sw-chart .sw-chart__table td { padding-inline: 1px; }
+}
+/* In the narrow hero the facts' figures step down a size (the wind one more when the
+   hero is at its narrowest), so "Very strong cross-onshore" stays on one line */
+@container hero (max-width: 26rem) {
+  .sw-fact dd { font-size: var(--step-0); }
+}
+@container hero (max-width: 16rem) {
+  .sw-fact dd[data-fact="wind"] { font-size: var(--step--1); }
+}

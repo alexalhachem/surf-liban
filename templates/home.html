@@ -5,6 +5,12 @@
 <section class="sw-hero">
   <p class="sw-eyebrow">Lebanese coast &middot; 4&#8209;day outlook</p>
 <h1>Surf Window</h1>
+  <!-- NEW: one quiet line about what the app does. Above the lead: the lead below keeps
+       room for its longest line, so any spare space falls at the bottom, out of sight. -->
+  {% set spot_list = spots.values()|list %}
+  <p class="sw-hero__about">Today&rsquo;s waves at {{ spot_list|length }} spots from {{ spot_list[0].name }} to {{ spot_list[-1].name }}.
+    Open one for its forecast hour by hour and the best time to paddle out.</p>
+  <!-- /NEW -->
 <p class="sw-lead">Pick a spot to see how good the surf is over the next 4 days.</p>
 </section>
 <!-- /NEW -->
@@ -14,7 +20,8 @@
 <!-- NEW: coastline spot picker. Spots are stops from north to south; each stop is
      shifted sideways by its real longitude (--x: 0 = furthest west, 1 = furthest east),
      so the route follows the shape of the coast. static/coast.js draws the wave line
-     through the stops and fills in today's wave height. -->
+     through the stops and fills in today's wave height (and a quiet "Dangerous" cue
+     under it when today's waves go above the danger height). -->
 {% set regions = {
   "tripoli": "North", "chekka": "North", "batroun": "North",
   "byblos": "Mount Lebanon", "beirut": "Beirut", "jiyeh": "Mount Lebanon",
@@ -38,7 +45,8 @@
           <span class="sw-stop__marker" aria-hidden="true"></span>
           <span class="sw-stop__text">
             <span class="sw-stop__name">{{ spot.name }}</span>
-            {% if regions.get(key) %}<span class="sw-stop__region">{{ regions[key] }}</span>{% endif %}
+            {# NEW: no region when it just repeats the name ("Beirut · Beirut") #}
+            {% if regions.get(key) and regions[key] != spot.name %}<span class="sw-stop__region">{{ regions[key] }}</span>{% endif %}
           </span>
           <span class="sw-stop__waves"></span>
         </a>

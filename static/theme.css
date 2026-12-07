@@ -1576,3 +1576,37 @@ button[type=submit],
     transform var(--type-out-dur) var(--type-ease-out),
     filter    var(--type-out-dur) var(--type-ease-out);
 }
+
+/* ===== NEW: home — supporting line, danger cue, desktop balance ===== */
+/* The hero gets one plain line about what the app does (.sw-hero__about, between the
+   title and the changing lead). Each stop can show a quiet "Dangerous" under its wave
+   numbers (coast.js). On wide screens the title grows with its column, so the hero
+   holds its side of the page beside the tall coast panel. */
+.sw-hero__about {
+  margin: 0 0 var(--space-s);
+  max-width: var(--measure-lead);
+  font-size: var(--step-0);
+  color: var(--c-ink-soft);
+}
+
+/* Wave numbers, with the cue (if any) right-aligned under them */
+.sw-stop__waves {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+}
+/* The cue: the rating's icon + word and colour, but no pill, small and unbolded */
+.sw-stop .sw-stop__cue {
+  padding: 0;
+  border: 0;
+  background: none;
+  gap: 0.3em;
+  font-size: var(--step--2);
+  font-weight: var(--weight-medium);
+}
+
+@media (min-width: 60rem) {
+  .sw-main:has(> .sw-spots) .sw-hero { container-type: inline-size; }   /* the title sizes to its column */
+  .sw-main:has(> .sw-spots) .sw-hero h1 { font-size: min(var(--step-5), 16cqi); }
+}

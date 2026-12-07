@@ -5,6 +5,11 @@
 //    (comma-separated latitudes/longitudes -> the API answers with a list, in order).
 //    While loading, each stop shows a faint placeholder; if anything fails, the
 //    placeholders just disappear. The links work either way.
+// 3. A quiet cue under the numbers: when today's biggest wave (daylight hours) is
+//    above DANGER_WAVE, the stop shows the Dangerous icon + word. That is exactly
+//    when the forecast page rates some of today's hours Dangerous. It is NOT the
+//    day's rating (that also weighs wind and how many hours), so it is never said
+//    to be; every other stop stays neutral.
 
 (function () {
   "use strict";
@@ -19,6 +24,7 @@
   var WAVE_LENGTH = 22;       // px: distance between ripples
   var ECHO_OFFSET = 6;        // px: the fainter second line, on the sea (west) side
   var STEP = 2;               // px: sampling step along the curve
+  var DANGER_WAVE = 2.5;      // m: mirrors DANGER_WAVE in api_client.py (a bigger wave makes an hour Dangerous)
 
   // ---------- 1. the wave line ----------
 
@@ -144,8 +150,10 @@
       if (hour >= SurfWindow.FIRST_HOUR && hour <= SurfWindow.LAST_HOUR && h !== null && h !== undefined) heights.push(h);
     }
     if (!heights.length) return null;
+    var biggest = Math.max.apply(null, heights);
     return { min: roundLikePython(Math.min.apply(null, heights)),
-             max: roundLikePython(Math.max.apply(null, heights)) };
+             max: roundLikePython(biggest),
+             dangerous: biggest > DANGER_WAVE };   // unrounded, like api_client.py compares it
   }
 
   function showWaves(stop, range) {
@@ -155,9 +163,25 @@
     seen.textContent = SurfWindow.waveRange(range);
     var heard = document.createElement("span");
     heard.className = "sw-visually-hidden";
-    heard.textContent = ", waves " + SurfWindow.waveWords(range) + " today";
+    heard.textContent = ", waves " + SurfWindow.waveWords(range) + " today" +
+                        (range.dangerous ? ", with dangerous hours" : "");
     slot.appendChild(seen);
+    if (range.dangerous) slot.appendChild(dangerCue());
     slot.appendChild(heard);
+  }
+
+  // "Dangerous" with its rating icon, in the rating's colours but without the pill
+  // (the screen-reader line above already says it, so this one is only seen).
+  function dangerCue() {
+    var cue = document.createElement("span");
+    cue.className = "sw-rating sw-rating--dangerous has-icon sw-stop__cue";
+    cue.setAttribute("aria-hidden", "true");
+    cue.title = "Some hours today have waves above " + DANGER_WAVE + " m, which the forecast rates Dangerous";
+    var icon = document.createElement("span");
+    icon.className = "sw-icon sw-icon--tsunami";
+    cue.appendChild(icon);
+    cue.appendChild(document.createTextNode("Dangerous"));
+    return cue;
   }
 
   var lats = stops.map(function (s) { return s.getAttribute("data-lat"); });

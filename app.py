@@ -1,5 +1,5 @@
 """
-Surf Window -- a Flask web app (GIN446 team project).
+Surf Liban -- a Flask web app (GIN446 team project).
 
 Surf forecasts for Lebanese coastal spots. Content comes from the Open-Meteo
 API (see api_client.py). The only data stored is user accounts and their
@@ -35,7 +35,7 @@ def api_forecast(spot_key):
         abort(404)
     data = request.get_json(silent=True) or {}
     try:
-        days = api_client.build_forecast(data["marine"], data["wind"])
+        days = api_client.build_forecast(data["marine"], data["wind"], data.get("daily"))
     except (KeyError, TypeError, ValueError, IndexError):
         return jsonify({"ok": False, "error": "Bad forecast data."}), 400
     html = render_template("forecast_days.html", days=days)

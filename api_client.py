@@ -20,7 +20,7 @@ def get_marine(lat, long):
     params = {
         "latitude": lat,
         "longitude": long,
-        "hourly": "wave_height,swell_wave_height,swell_wave_period,swell_wave_direction", # Data extarcted
+        "hourly": "wave_height,swell_wave_height,swell_wave_period,swell_wave_direction,sea_surface_temperature", # Data extarcted
         "timezone": TIMEZONE,
         "forecast_days": FORECAST_DAYS,
         "cell_selection": "sea",
@@ -34,7 +34,7 @@ def get_wind(lat, long):
     params = {
         "latitude": lat,
         "longitude": long,
-        "hourly": "wind_speed_10m,wind_direction_10m", # Data extracted
+        "hourly": "wind_speed_10m,wind_direction_10m,weather_code,temperature_2m", # Data extracted
         "timezone": TIMEZONE,
         "forecast_days": FORECAST_DAYS,
         "wind_speed_unit": "kmh",
@@ -56,9 +56,13 @@ def merge_hourly(marine, wind):
         if j is not None:
             wind_speed = wind["wind_speed_10m"][j]
             wind_direction = wind["wind_direction_10m"][j]
+            weather_code = wind["weather_code"][j]
+            air_temp = wind["temperature_2m"][j]
         else:
             wind_speed = None
             wind_direction = None
+            weather_code = None
+            air_temp = None
 
         row = {
             "time": marine["time"][i],
@@ -67,7 +71,10 @@ def merge_hourly(marine, wind):
             "swell_height": marine["swell_wave_height"][i],
             "swell_period": marine["swell_wave_period"][i],
             "swell_direction": marine["swell_wave_direction"][i],
-            "wind_direction": wind_direction
+            "wind_direction": wind_direction,
+            "weather_code": weather_code,
+            "air_temp": air_temp,
+            "water_temp": marine["sea_surface_temperature"][i]
         }
 
         rows.append(row)
@@ -282,7 +289,15 @@ def wave_range(day_rows):
     return {"min": round(min(heights), 1), "max": round(max(heights), 1)}
 
 
-def build_forecast(marine, wind):
+def sun_times(daily, day):
+    """Sunrise and sunset (HH:MM) for one day, or None if not sent."""
+    if daily is None or day not in daily["time"]:
+        return None, None
+    i = daily["time"].index(day)
+    return daily["sunrise"][i][11:16], daily["sunset"][i][11:16] # "2026-12-07T06:30" -> "06:30"
+
+
+def build_forecast(marine, wind, daily=None):
     """Rate raw Open-Meteo data. Makes no network call."""
     rows = merge_hourly(marine, wind)
 
@@ -300,12 +315,15 @@ def build_forecast(marine, wind):
             row["rating"] = rate_hour(row)
             row["wind_label"] = wind_condition(row["wind_speed"], row["wind_direction"], row["swell_direction"])
 
+        sunrise, sunset = sun_times(daily, day)
         forecast.append({
             "date": day,
             "rating": rate_day(day_rows),
             "window": best_window(day_rows),
             "waves": wave_range(day_rows),
             "hours": day_rows,
+            "sunrise": sunrise,
+            "sunset": sunset,
         })
     return forecast
 

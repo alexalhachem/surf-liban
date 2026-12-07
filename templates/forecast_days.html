@@ -1,19 +1,38 @@
 {% for day in days %}
-  <h2>{{ day.date }}: {{ day.rating.label }}{% if day.rating.score is not none %} ({{ day.rating.score }}){% endif %}</h2>
-  {% if day.waves %}
-    <p>Waves: {{ day.waves.min }} to {{ day.waves.max }} m</p>
-  {% endif %}
-  {% if day.window %}
-    <p>Best window: {{ day.window.start }} to {{ day.window.end }} ({{ day.window.rating }})</p>
-  {% endif %}
-  <ul>
-    {% for h in day.hours %}
-      {% if h.time[11:13]|int >= 6 and h.time[11:13]|int <= 17 %}
-        <li>{{ h.time[11:16] }}: {{ h.rating }}
-          {% if h.wave_height is not none %} &middot; {{ "%.1f"|format(h.wave_height) }} m{% endif %}
-          {% if h.wind_speed is not none %} &middot; {% if h.wind_label != "Unavailable" %}{{ h.wind_label }} {% endif %}{{ "%.0f"|format(h.wind_speed) }} km/h{% endif %}
-        </li>
-      {% endif %}
-    {% endfor %}
-  </ul>
+  <!-- NEW: one day = a hero card (the answer first) + room for the hour-by-hour chart and the
+       detail tiles. class "day" + data-date let day-picker.js show one day at a time; it also
+       fills in what comes from the hourly data (sky icon + word, air/water temperature, wind in
+       words, the one-line summary), adds the surf-rating and strong-wind icons, and on a
+       Dangerous day words the best window as a calmer spell. -->
+  <section class="sw-day day" data-date="{{ day.date }}">
+    <div class="sw-panel sw-now">
+      <h2 class="sw-now__date"><time class="sw-day__date" datetime="{{ day.date }}">{{ day.date }}</time></h2>
+      <p class="sw-now__answer">
+        <span class="sw-now__rating sw-rating--{{ day.rating.label|lower }}">{{ day.rating.label }}</span>
+        {#- NEW: "max" after the figure: it is the day's highest wave #}
+        {%- if day.waves %} <span class="sw-now__wave" title="Highest wave of the day ({{ day.waves.min }} to {{ day.waves.max }} m)"><span class="sw-now__dot" aria-hidden="true">&middot;</span> {{ day.waves.max }}<span class="sw-now__unit"> m</span><span class="sw-now__max"> max</span></span>{% endif %}
+      </p>
+      <div class="sw-now__sky"></div>
+      <p class="sw-now__sentence"></p>
+      <dl class="sw-now__facts">
+        <div class="sw-fact"><dt>Air</dt><dd data-fact="air">&ndash;</dd></div>
+        <div class="sw-fact"><dt>Water</dt><dd data-fact="water">&ndash;</dd></div>
+        <div class="sw-fact"><dt>Wind</dt><dd data-fact="wind">&ndash;</dd></div>
+        <!-- NEW: class "sw-fact--window" (day-picker.js rewords it on Dangerous days) -->
+        <div class="sw-fact sw-fact--window">
+        <!-- /NEW -->
+          <dt>Best window</dt>
+          <dd>{% if day.window %}{% if day.window.start == day.window.end %}{{ day.window.start }} only{% else %}{{ day.window.start }} to {{ day.window.end }}{% endif %}
+            <span class="sw-rating sw-rating--{{ day.window.rating|lower }}">{{ day.window.rating }}</span>{% else %}No surfable hours{% endif %}</dd>
+        </div>
+      </dl>
+    </div>
+
+    <!-- the selected day's hour-by-hour view: chart + one column per hour under it
+         (time, rating, waves, wind). Built by day-picker.js; hidden while empty. -->
+    <div class="sw-slot sw-day__more"></div>
+    <!-- detail tiles: swell, wind, water, light (filled by day-picker.js) -->
+    <ul class="sw-tiles" role="list" aria-label="Day details"></ul>
+  </section>
+  <!-- /NEW -->
 {% endfor %}

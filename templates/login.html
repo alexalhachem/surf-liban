@@ -1,15 +1,24 @@
 {% extends "base.html" %}
 {% block title %}Log in{% endblock %}
 {% block content %}
+<!-- NEW: glass panel around the form -->
+<section class="sw-panel sw-auth-panel">
+  <p class="sw-eyebrow">Welcome back</p>
+<!-- /NEW -->
 <h1>Log in</h1>
 <form method="post" action="{{ url_for('login') }}" novalidate class="auth">
+  <!-- NEW: added autocomplete to the inputs (password managers + screen readers) -->
   <label for="email">Email</label>
-  <input id="email" type="email" name="email" value="{{ data.get('email','') }}"{% if errors.get('email') %} aria-invalid="true" aria-describedby="email-error"{% endif %}>
+  <input id="email" type="email" name="email" autocomplete="email" value="{{ data.get('email','') }}"{% if errors.get('email') %} aria-invalid="true" aria-describedby="email-error"{% endif %}>
   {% if errors.get('email') %}<span class="error" id="email-error" role="alert">Error: {{ errors['email'] }}</span>{% endif %}
   <label for="password">Password</label>
-  <input id="password" type="password" name="password"{% if errors.get('password') %} aria-invalid="true" aria-describedby="password-error"{% endif %}>
+  <input id="password" type="password" name="password" autocomplete="current-password"{% if errors.get('password') %} aria-invalid="true" aria-describedby="password-error"{% endif %}>
   {% if errors.get('password') %}<span class="error" id="password-error" role="alert">Error: {{ errors['password'] }}</span>{% endif %}
+  <!-- /NEW -->
   <button type="submit">Log in</button>
 </form>
 <p>No account? <a href="{{ url_for('signup') }}">Sign up</a>.</p>
+<!-- NEW: end of panel -->
+</section>
+<!-- /NEW -->
 {% endblock %}

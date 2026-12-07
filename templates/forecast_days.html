@@ -40,8 +40,10 @@
       </ol>
     </div>
 
-    <!-- room for the chart and the detail tiles (hidden while empty) -->
-    <div class="sw-slot sw-charts sw-day__more"></div>
+    <!-- the selected day's chart (drawn by day-picker.js; hidden while empty) -->
+    <div class="sw-slot sw-day__more"></div>
+    <!-- detail tiles: swell, wind, water, light (filled by day-picker.js) -->
+    <ul class="sw-tiles" role="list" aria-label="Day details"></ul>
   </section>
   <!-- /NEW -->
 {% endfor %}

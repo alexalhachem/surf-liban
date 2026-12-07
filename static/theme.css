@@ -74,7 +74,7 @@
   --icon-in-text:   1.15em;    /* rating and wind icons, sized to the text beside them */
   --c-wind:         #1d6a75;   /* strong-wind icon (sea) */
   --chart-h:        14rem;     /* height of the wave & wind chart */
-  --chart-col-min:  3.75rem;   /* narrowest hour column under the chart (phones scroll sideways) */
+  --chart-col-min:  4rem;      /* narrowest hour column under the chart (phones scroll sideways) */
 
   /* Water temperature dot in the nav */
   --c-temp-cold:    #8fb8e8;   /* icy blue */
@@ -122,7 +122,6 @@
   --card-min:        14rem;
   --chip-min:        5.5rem;    /* narrowest hour chip (fits "Dangerous") */
   --daycard-min:     6.75rem;   /* narrowest day card in the picker */
-  --chart-min:       20rem;
 
   /* --- Shape, depth, glass, motion --- */
   --radius-s:    0.5rem;
@@ -476,15 +475,6 @@ button[type=submit]:active { transform: translateY(var(--press)); }
 }
 .btn.remove:hover { background: var(--_btn-bg-hover); }
 
-/* Quiet link-style button (e.g. "Browse spots") */
-.btn.sw-btn-quiet {
-  --_btn-bg: var(--c-glass-strong);
-  --_btn-bg-hover: var(--c-foam);
-  --_btn-ink: var(--c-sea-deep);
-  --_btn-edge: var(--c-sea-edge);
-  --_btn-shadow: none;
-}
-
 /* Disabled / loading keep their own colour (the skeleton greys them out) */
 button:disabled,
 .btn:disabled,
@@ -810,21 +800,6 @@ input[type=text] {
   flex-direction: column;
   gap: var(--space-m);
 }
-/* "Loading forecast..." / error text (plain text, no elements yet) */
-.sw-days:not(:has(*)) {
-  align-items: center;
-  justify-content: center;
-  min-height: var(--note-min-height);
-  padding: var(--space-m);
-  text-align: center;
-  color: var(--c-ink-soft);
-  background: var(--c-glass-strong);
-  -webkit-backdrop-filter: blur(var(--blur-glass));
-  backdrop-filter: blur(var(--blur-glass));
-  border: var(--border-w) solid var(--c-glass-edge);
-  border-radius: var(--radius-l);
-}
-
 /* ===== NEW: forecast — selected day (hero card + hourly strip) ===== */
 /* <section class="sw-day day">: a hero card with the answer first, an hourly strip
    you can swipe, then room for the chart and detail tiles (.sw-day__more). */
@@ -926,7 +901,9 @@ input[type=text] {
 }
 .sw-fact { display: flex; flex-direction: column; gap: var(--space-3xs); min-width: 0; }
 .sw-fact dt,
-.sw-hourly__title {
+.sw-hourly__title,
+.sw-chart__title,
+.sw-tile__title {
   font-family: var(--font-body);
   font-size: var(--step--2);
   font-weight: var(--weight-bold);
@@ -1067,6 +1044,7 @@ input[type=text] {
 .sw-icon--waves   { -webkit-mask-image: url("img/icons/waves.svg");   mask-image: url("img/icons/waves.svg"); }
 .sw-icon--surfing { -webkit-mask-image: url("img/icons/surfing.svg"); mask-image: url("img/icons/surfing.svg"); }
 .sw-icon--tsunami { -webkit-mask-image: url("img/icons/tsunami.svg"); mask-image: url("img/icons/tsunami.svg"); }
+.sw-icon--thermostat { -webkit-mask-image: url("img/icons/thermostat.svg"); mask-image: url("img/icons/thermostat.svg"); }
 .sw-icon--wind    { -webkit-mask-image: url("img/icons/wind.svg");    mask-image: url("img/icons/wind.svg"); color: var(--c-wind); }
 
 /* Flat: flat.svg is three equal bars, which reads as a menu button. Two extra mask layers
@@ -1260,25 +1238,6 @@ input[type=text] {
   font-variant-numeric: tabular-nums;
 }
 
-/* ===== NEW: ready for later — chart cards ===== */
-/* Usage: <div class="sw-chart-card sw-panel"><h3 class="sw-chart-card__title">Wave height</h3>
-            <div class="sw-chart-card__plot"> chart here </div></div> */
-.sw-charts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--chart-min)), 1fr));
-  gap: var(--space-s);
-}
-.sw-chart-card { display: flex; flex-direction: column; gap: var(--space-xs); min-width: 0; }
-.sw-chart-card__title {
-  font-family: var(--font-body);
-  font-size: var(--step--1);
-  font-weight: var(--weight-bold);
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
-  color: var(--c-ink-faint);
-}
-.sw-chart-card__plot { width: 100%; aspect-ratio: 16 / 9; min-height: 0; }
-
 /* ===== NEW: wave & wind chart ===== */
 /* Drawn by drawChart() in day-picker.js into the selected day's .sw-day__more slot.
    The table under the canvas is moved under the plot area by the chart itself
@@ -1287,8 +1246,8 @@ input[type=text] {
   display: flex;
   flex-direction: column;
   gap: var(--space-xs);
-  background: var(--c-glass-strong);
 }
+.sw-chart__title { margin: 0; }
 .sw-chart__head {
   display: flex;
   flex-wrap: wrap;
@@ -1349,7 +1308,7 @@ input[type=text] {
   padding: 0;
   border: 0;
   background: none;
-  font-size: 0.92em;                    /* "Dangerous" fits a ~60 px column */
+  font-size: inherit;
   font-weight: var(--weight-medium);
   white-space: normal;
   overflow-wrap: anywhere;              /* never runs into the next column */
@@ -1509,40 +1468,107 @@ input[type=text] {
   .sw-nav .who { display: none; }   /* keeps the signed-in links on one row */
 }
 
-.water-temp::before {
-  content: "";
-  display: inline-block;
-  width: 0.5em;
-  height: 0.5em;
-  margin-right: 0.4em;
-  border-radius: 50%;
-  vertical-align: middle;
-  background: var(--c-temp-mild);
+/* ===== NEW: detail tiles ===== */
+/* Four small panels under the chart (filled by fillTiles() in day-picker.js):
+   swell, wind, water, light. Two columns on phones, four on wide cards. */
+.sw-tiles {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-s);
 }
-.water-temp[data-level="cold"]::before { background: var(--c-temp-cold); }
-.water-temp[data-level="warm"]::before { background: var(--c-temp-warm); }
-@media (max-width: 600px) {
-  .water-temp { display: none; }
+.sw-tiles:empty { display: none; }
+@container day (min-width: 46rem) {
+  .sw-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
-
-/* ===== NEW: water temperature pill (nav) ===== */
-/* Sits on the right, just before the links, as a quiet outlined pill.
-   No display value here, so the hidden attribute (and the small-screen rule above) still hide it. */
-.sw-nav .water-temp {
-  margin-left: auto;                 /* push it (and the links after it) to the right */
-  padding: var(--space-3xs) var(--space-xs);
-  border: var(--border-w) solid var(--c-line);
-  border-radius: var(--radius-pill);
-  color: var(--c-ink-soft);
-  font-size: var(--step--1);
+.sw-tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3xs);
+  min-width: 0;
+  padding: var(--space-s);
+}
+.sw-tile__title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3xs);
+  margin: 0 0 var(--space-3xs);
+}
+.sw-tile__title .sw-icon { color: var(--c-sea); }
+.sw-tile__value {
+  margin: 0;
+  font-size: var(--step-1);
   font-weight: var(--weight-medium);
   line-height: var(--leading-snug);
+  color: var(--c-ink);
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
+.sw-tile__detail,
+.sw-tile__row {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  font-size: var(--step--1);
+  line-height: var(--leading-snug);
+  color: var(--c-ink-soft);
+}
+.sw-tile__row { justify-content: space-between; flex-wrap: wrap; gap: 0 var(--space-2xs); }
+.sw-tile__row strong {
+  font-size: var(--step-0);
+  font-weight: var(--weight-medium);
+  color: var(--c-ink);
+  font-variant-numeric: tabular-nums;
+}
+.sw-tile__note { margin: 0; font-size: var(--step--2); color: var(--c-ink-faint); }
+
+/* Compass: a ring with a tick at north and an arrow pointing where the wind/swell goes */
+.sw-compass {
+  position: relative;
+  flex: none;
+  width: 1.75rem;
+  height: 1.75rem;
+  color: var(--c-sea);
+}
+.sw-compass > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sw-compass > .sw-compass__arrow { inset: 22%; width: 56%; height: 56%; }
+
+/* ===== NEW: forecast skeleton (loading) ===== */
+/* Shown in #forecast-days until the forecast arrives: the shape of the day view,
+   softly breathing (still under prefers-reduced-motion). */
+.sw-skeleton { display: flex; flex-direction: column; gap: var(--space-s); }
+.sw-skeleton__status { margin: 0; font-size: var(--step--1); color: var(--c-ink-soft); }
+.sw-skeleton__days {                    /* the day picker's glass frame with 4 cards */
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3xs);
+  padding: var(--space-3xs);
+  border-radius: var(--radius-l);
+}
+.sw-skeleton__card { display: flex; flex-direction: column; gap: var(--space-xs); }
+.sw-skeleton__days > span,
+.sw-skeleton__bar,
+.sw-skeleton__row > span,
+.sw-skeleton__plot {
+  display: block;
+  background: var(--c-sea-tint);
+  border-radius: var(--radius-s);
+  animation: sw-breathe 1.6s var(--ease) infinite alternate;
+}
+.sw-skeleton__days > span { height: 5.5rem; border-radius: var(--radius-m); }
+.sw-skeleton__bar { height: 0.9rem; width: 70%; }
+.sw-skeleton__bar--short { width: 30%; max-width: 9rem; }
+.sw-skeleton__bar--big { height: 2.5rem; width: 55%; }
+.sw-skeleton__row { display: flex; gap: var(--space-2xs); overflow: hidden; }
+.sw-skeleton__row > span { flex: 1 0 5rem; height: 2.75rem; }
+.sw-skeleton__row--chips > span { flex-basis: var(--chip-min); height: 6rem; border-radius: var(--radius-m); }
+.sw-skeleton__plot { height: var(--chart-h); }
+@keyframes sw-breathe { from { opacity: 1; } to { opacity: 0.45; } }
 
 /* ===== NEW: loading & error notes (forecast page) ===== */
-/* forecast.html shows .sw-note--loading; forecast.js swaps in .sw-note--error with "Try again". */
+/* forecast.js shows .sw-note--error with "Try again" when the forecast can't load. */
 .sw-note {
   display: flex;
   flex-direction: column;
@@ -1568,8 +1594,6 @@ input[type=text] {
   color: var(--c-ink);
 }
 .sw-note__mark { width: calc(var(--brand-mark) * 2); height: auto; color: var(--c-sea); }
-.sw-note--loading .sw-note__mark { animation: sw-swell 1.8s var(--ease) infinite alternate; }
-@keyframes sw-swell { to { transform: translateX(var(--space-2xs)); } }
 .sw-note__retry { margin-top: var(--space-xs); }
 
 /* ===== NEW: tap targets (same comfortable size on every page) ===== */

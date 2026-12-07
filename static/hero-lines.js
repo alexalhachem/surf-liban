@@ -46,7 +46,7 @@
   var LOOP = true;       // false = type one line and stop
   var WORD_STEP = 160;   // ms between words
   var WORD_IN = 600;     // ms for one word to fade in
-  var HOLD = 3000;       // ms the full line stays
+  var HOLD = 4000;       // ms the full line stays
   var OUT = 500;         // ms for the line to fade away
   var GAP = 250;         // ms of calm before the next line
 
@@ -75,6 +75,12 @@
   spoken.className = "sw-visually-hidden";
   lead.appendChild(spoken);
 
+  // A random line that is never the one just shown.
+  function nextIndex(current) {
+    var n = Math.floor(Math.random() * (LEADS.length - 1));   // pick among the other lines
+    return n >= current ? n + 1 : n;                          // skip over the current one
+  }
+
   function show() {
     var words = LEADS[i].split(" ");
     spoken.textContent = LEADS[i];
@@ -95,7 +101,7 @@
     setTimeout(function () {
       line.classList.add("is-out");
       setTimeout(function () {
-        i = (i + 1) % LEADS.length;
+        i = nextIndex(i);                         // random, never the same line twice in a row
         show();
       }, OUT + GAP);
     }, (words.length - 1) * WORD_STEP + WORD_IN + HOLD);

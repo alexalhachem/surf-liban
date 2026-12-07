@@ -45,12 +45,14 @@ async function loadForecast() {
   }
 }
 
-// NEW: the loading note from forecast.html, kept so "Try again" can show it again
+// NEW: the loading skeleton from forecast.html, kept so "Try again" can show it again
 const loadingHTML = box.innerHTML;
 
 function showError() {
   box.innerHTML =
     '<div class="sw-note sw-note--error" role="alert">' +
+      '<svg class="sw-note__mark" viewBox="0 0 32 20" aria-hidden="true" focusable="false">' +
+        '<path d="M1 13c4 0 4-5 8-5s4 5 8 5 4-5 8-5 4 5 6 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>' +
       '<p class="sw-note__title">The forecast didn’t come through</p>' +
       '<p>We couldn’t reach the wave service just now. Check your connection, then give it another go.</p>' +
       '<button type="button" class="btn sw-note__retry">Try again</button>' +

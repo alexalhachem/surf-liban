@@ -215,17 +215,9 @@
     return box.firstChild;
   }
 
-  // The same arrow inside a small compass ring with a tick at north.
-  function compass(fromDeg) {
-    var box = document.createElement("span");
-    box.className = "sw-compass";
-    box.setAttribute("aria-hidden", "true");
-    box.innerHTML = '<svg viewBox="0 0 24 24" focusable="false"><circle cx="12" cy="12" r="10.5" fill="none" ' +
-      'stroke="currentColor" stroke-opacity=".35"/><path d="M12 1.5v3" stroke="currentColor" stroke-width="1.6" ' +
-      'stroke-linecap="round"/></svg>';
-    box.appendChild(travelArrow(fromDeg, "sw-compass__arrow"));
-    return box;
-  }
+  // "SW" -> "south-west" (the tiles say it in words)
+  var POINT_NAMES = { N: "north", NE: "north-east", E: "east", SE: "south-east",
+                      S: "south", SW: "south-west", W: "west", NW: "north-west" };
 
   // A rough wetsuit guide from the water temperature in °C.
   function wetsuit(t) {
@@ -356,78 +348,175 @@
 
   // ---------- detail tiles ----------
 
-  // Four tiles under the chart: swell (height, period, direction), wind (average
-  // speed, direction, side), water (temperature + a wetsuit guide) and light
-  // (first and last light). Daylight hours only, from the data already loaded.
+  // Four tiles under the chart, each with one headline figure, a supporting line
+  // and one small drawing (inline SVG / CSS, decorative: the words say it all):
+  //  - swell: height \u00b7 period, where it comes from, a compass;
+  //  - wind: average speed, its strength and side, where it comes from, a compass;
+  //  - water: temperature, the wetsuit hint, a cold-to-warm scale with a marker;
+  //  - light: the day's length, a daylight arc from first light to last light.
+  // Daylight hours only, from the data already loaded.
+
+  // A compass rose: a ring with ticks (the north one longer), a dot on the ring
+  // where the wind or swell comes FROM and an arrow across to where it goes.
+  function compassRose(fromDeg) {
+    var ticks = "";
+    for (var a = 45; a < 360; a += 45) {
+      var r = a % 90 === 0 ? 23.5 : 25, s = Math.sin(a * Math.PI / 180), c = -Math.cos(a * Math.PI / 180);
+      ticks += "M" + (s * 27).toFixed(2) + " " + (c * 27).toFixed(2) + "L" + (s * r).toFixed(2) + " " + (c * r).toFixed(2);
+    }
+    var box = document.createElement("span");
+    box.className = "sw-rose";
+    box.setAttribute("aria-hidden", "true");
+    box.innerHTML = '<svg viewBox="-32 -32 64 64" focusable="false">' +
+      '<circle class="sw-rose__ring" r="27"/>' +
+      '<path class="sw-rose__ticks" d="' + ticks + '"/>' +
+      '<path class="sw-rose__north" d="M0 -27V-21"/>' +
+      '<g transform="rotate(' + Math.round(fromDeg) + ')">' +
+        '<path class="sw-rose__arrow" d="M0 -18V15M-5 10 0 15 5 10"/>' +
+        '<circle class="sw-rose__from" cy="-27" r="3.5"/>' +
+      '</g></svg>';
+    return box;
+  }
+
+  // Water: a cold-to-warm bar with a marker at today's temperature, and faint
+  // notches where the wetsuit hint changes (17, 19, 22, 24 \u00b0C, as in wetsuit()).
+  var WATER_COLD = 14, WATER_WARM = 30;    // \u00b0C at the bar's ends: the Lebanese sea's year, with some room
+  function waterScale(t) {
+    function at(v) { return Math.max(0, Math.min(1, (v - WATER_COLD) / (WATER_WARM - WATER_COLD))) * 100 + "%"; }
+    var box = document.createElement("div");
+    box.className = "sw-scale";
+    box.setAttribute("aria-hidden", "true");
+    box.innerHTML = '<span class="sw-scale__bar">' +
+      [17, 19, 22, 24].map(function (v) { return '<span class="sw-scale__notch" style="left:' + at(v) + '"></span>'; }).join("") +
+      '<span class="sw-scale__mark" style="left:' + at(t) + '"></span></span>' +
+      '<span class="sw-scale__ends"><span>Cold</span><span>Warm</span></span>';
+    return box;
+  }
+
+  // Light: a soft arc over the horizon, first light at its left foot, last light
+  // at its right foot (the times sit right under them), the sun at the top.
+  function daylightArc() {
+    var box = document.createElement("div");
+    box.className = "sw-arc";
+    box.setAttribute("aria-hidden", "true");
+    box.innerHTML = '<span class="sw-arc__sky"><span class="sw-arc__sun"></span></span>' +
+      '<span class="sw-arc__horizon"></span>';
+    return box;
+  }
+
+  // "06:30", "16:27" -> "9 h 57 min" (null without both times)
+  function dayLength(first, last) {
+    if (!first || !last) return null;
+    var m = (Number(last.slice(0, 2)) * 60 + Number(last.slice(3, 5))) -
+            (Number(first.slice(0, 2)) * 60 + Number(first.slice(3, 5)));
+    if (!(m > 0)) return null;
+    return { h: Math.floor(m / 60), min: m % 60 };
+  }
+
   function fillTiles(panel, day, hours) {
     var list = panel.querySelector(".sw-tiles");
     if (!list) return;
 
-    function tile(title, icon, value, lines) {
+    // A figure with a smaller unit: figure([["2.2", "m"], ["7", "s"]], " \u00b7 ")
+    function figure(parts, joiner) {
+      var p = document.createElement("p");
+      p.className = "sw-tile__value";
+      parts.forEach(function (part, i) {
+        if (i) p.appendChild(document.createTextNode(joiner));
+        p.appendChild(document.createTextNode(part[0]));
+        var u = document.createElement("span");
+        u.className = "sw-tile__unit";
+        u.textContent = part[1];
+        p.appendChild(u);
+      });
+      return p;
+    }
+    function dash() {
+      var p = document.createElement("p");
+      p.className = "sw-tile__value";
+      p.textContent = "\u2013";
+      return p;
+    }
+    function line(text, className) {
+      var p = document.createElement("p");
+      p.className = className || "sw-tile__detail";
+      p.textContent = text;
+      return p;
+    }
+    // <li class="sw-tile sw-tile--swell">: title, then the words (+ the drawing
+    // beside them, `side`, or under them, `below`)
+    function tile(kind, title, icon, words, side, below) {
       var li = document.createElement("li");
-      li.className = "sw-panel sw-tile";
+      li.className = "sw-panel sw-tile sw-tile--" + kind;
       var h = document.createElement("h3");
       h.className = "sw-tile__title";
       if (icon) h.appendChild(iconElement(icon));
       h.appendChild(document.createTextNode(title));
       li.appendChild(h);
-      if (value) {
-        var v = document.createElement("p");
-        v.className = "sw-tile__value";
-        v.textContent = value;
-        li.appendChild(v);
-      }
-      lines.forEach(function (line) { li.appendChild(line); });
+      var body = document.createElement("div");
+      body.className = "sw-tile__body";
+      var text = document.createElement("div");
+      text.className = "sw-tile__text";
+      words.forEach(function (w) { if (w) text.appendChild(w); });
+      body.appendChild(text);
+      if (side) body.appendChild(side);
+      li.appendChild(body);
+      if (below) li.appendChild(below);
       list.appendChild(li);
     }
-    function line(text, className, fromDeg) {               // a small line, with a compass if given
-      var p = document.createElement("p");
-      p.className = className || "sw-tile__detail";
-      if (fromDeg !== undefined && fromDeg !== null) p.appendChild(compass(fromDeg));
-      p.appendChild(document.createTextNode(text));
-      return p;
-    }
-    function row(label, value) {                            // "First light   06:30"
-      var p = document.createElement("p");
-      p.className = "sw-tile__row";
-      p.appendChild(document.createTextNode(label));
-      var b = document.createElement("strong");
-      b.textContent = value || "\u2013";
-      p.appendChild(b);
-      return p;
-    }
+    function from(deg) { return "From the " + POINT_NAMES[compassPoint(deg)]; }
 
-    // Swell
+    // Swell: "2.2 m \u00b7 7 s", from the west
     var swellHeight = average(values(hours, "swell_height"));
     var swellPeriod = average(values(hours, "swell_period"));
     var swellFrom = meanDirection(values(hours, "swell_direction"));
-    tile("Swell", "waves",
-      (swellHeight === null ? "\u2013" : swellHeight.toFixed(1) + " m") +
-      (swellPeriod === null ? "" : " \u00b7 " + Math.round(swellPeriod) + " s"),
-      swellFrom === null ? [] : [line("From " + compassPoint(swellFrom), null, swellFrom)]);
+    var swellParts = [];
+    if (swellHeight !== null) swellParts.push([swellHeight.toFixed(1), " m"]);
+    if (swellPeriod !== null) swellParts.push([String(Math.round(swellPeriod)), " s"]);
+    tile("swell", "Swell", "waves",
+      [swellParts.length ? figure(swellParts, " \u00b7 ") : dash(),
+       swellFrom === null ? null : line(from(swellFrom))],
+      swellFrom === null ? null : compassRose(swellFrom));
 
-    // Wind
+    // Wind: "27 km/h", "Strong cross-onshore", from the south-west
     var windSpeed = average(values(hours, "wind_speed"));
     var windFrom = meanDirection(values(hours, "wind_direction"));
-    var side = mostCommon(hours.map(windSide).filter(Boolean));
-    var windLine = windFrom === null ? null : line("from " + compassPoint(windFrom), null, windFrom);
-    if (windLine && side) {                                 // "X-onshore \u00b7 from SW" (full words for screen readers)
-      var said = document.createElement("span");
-      said.appendChild(windText(side, WIND_SHORT[side]));
-      said.appendChild(document.createTextNode(" \u00b7 " + windLine.lastChild.textContent));
-      windLine.replaceChild(said, windLine.lastChild);
-    }
-    tile("Wind", "wind",
-      windSpeed === null ? "\u2013" : Math.round(windSpeed) + " km/h",
-      windLine ? [windLine] : []);
+    tile("wind", "Wind", "wind",
+      [windSpeed === null ? dash() : figure([[String(Math.round(windSpeed)), " km/h"]]),
+       windSpeed === null ? null : line(windWords(hours).full.replace(/^./, function (c) { return c.toUpperCase(); }), "sw-tile__detail sw-tile__detail--strong"),
+       windFrom === null ? null : line(from(windFrom))],
+      windFrom === null ? null : compassRose(windFrom));
 
-    // Water
+    // Water: "22\u00b0C", the wetsuit hint, a cold-to-warm scale
     var water = average(values(hours, "water_temp"));
-    tile("Water", "thermostat", temperature(water),
-      water === null ? [] : [line(wetsuit(water)), line("Wetsuit guide only", "sw-tile__note")]);
+    tile("water", "Water", "thermostat",
+      [water === null ? dash() : figure([[String(Math.round(water)), "\u00b0C"]]),
+       water === null ? null : line(wetsuit(water), "sw-tile__detail sw-tile__detail--strong"),
+       water === null ? null : line("Wetsuit guide only", "sw-tile__note")],
+      null,
+      water === null ? null : waterScale(water));
 
-    // Light
-    tile("Light", null, null, [row("First light", day.sunrise), row("Last light", day.sunset)]);
+    // Light: "9 h 57 min" of daylight, an arc from first light to last light
+    var length = dayLength(day.sunrise, day.sunset);
+    var times = document.createElement("div");
+    times.className = "sw-arc__times";
+    [["First light", day.sunrise], ["Last light", day.sunset]].forEach(function (t) {
+      var p = document.createElement("p");
+      p.className = "sw-arc__time";
+      var b = document.createElement("strong");
+      b.textContent = t[1] || "\u2013";
+      p.appendChild(b);
+      p.appendChild(document.createTextNode(" " + t[0]));
+      times.appendChild(p);
+    });
+    var lightBelow = document.createElement("div");
+    lightBelow.className = "sw-tile__light";
+    if (length) lightBelow.appendChild(daylightArc());
+    lightBelow.appendChild(times);
+    tile("light", "Light", "sunny",
+      [length ? figure(length.min ? [[String(length.h), " h"], [String(length.min), " min"]] : [[String(length.h), " h"]], " ") : dash(),
+       length ? line("of daylight") : null],
+      null, lightBelow);
   }
 
   // ---------- the wave & wind chart (Chart.js) ----------
@@ -485,7 +574,7 @@
     }
     var colors = hours.map(function (h) { return ratingColor(h.rating); });
     var ink = token("--c-ink"), inkSoft = token("--c-ink-soft"), inkFaint = token("--c-ink-faint");
-    var grid = token("--c-line");
+    var grid = token("--c-line"), sea = token("--c-sea");
 
     // Best window as column numbers, e.g. 07:00-10:00 -> [1, 4]
     var best = day.window ? [times.indexOf(day.window.start), times.indexOf(day.window.end)] : null;
@@ -601,18 +690,17 @@
       box.appendChild(hidden(", " + h.rating));
       return box;
     });
-    row(function (h) {                                      // wind: arrow + speed, then the strong-wind icon
+    row(function (h) {                                      // wind: arrow + speed, one line in every column
       var box = document.createElement("span");
       box.className = "sw-chart__wind";
+      var strong = h.wind_speed !== null && h.wind_speed > STRONG_WIND;
+      if (strong) box.classList.add("is-strong");           // strong wind: a bolder speed (CSS)
       var side = windSide(h);
-      if (side) box.title = side;                           // "Cross-onshore" on hover
-      var line = document.createElement("span");
-      line.className = "sw-chart__windline";
-      if (h.wind_direction !== null) line.appendChild(travelArrow(h.wind_direction, "sw-chart__arrow"));
-      line.appendChild(h.wind_speed === null ? document.createTextNode("\u2013") : figure(Math.round(h.wind_speed), "km/h"));
-      box.appendChild(line);
-      if (h.wind_speed !== null && h.wind_speed > STRONG_WIND) box.appendChild(strongWindIcon());
-      if (side) box.appendChild(hidden(", " + side));
+      var about = [strong ? "Strong wind" : null, side].filter(Boolean);
+      if (about.length) box.title = about.join(" \u00b7 ");  // "Strong wind \u00b7 Cross-onshore" on hover
+      if (h.wind_direction !== null) box.appendChild(travelArrow(h.wind_direction, "sw-chart__arrow"));
+      box.appendChild(h.wind_speed === null ? document.createTextNode("\u2013") : figure(Math.round(h.wind_speed), "km/h"));
+      if (about.length) box.appendChild(hidden(", " + about.join(", ").toLowerCase()));   // "39 km/h, strong wind, cross-onshore"
       return box;
     });
     slot.appendChild(chartCard);                            // in the page first: Chart.js measures it
@@ -671,17 +759,42 @@
         fitTrack();
       }
     };
-    var bestBand = {                                        // light band + a thin cap over the best window's columns
+    // The best window (or calmer spell): a very faint tint behind its columns and a
+    // thin bracket along the top, named above it when the name fits. Light enough
+    // that the rating colours under it stay clean.
+    var bestBand = {
       id: "bestBand",
       beforeDatasetsDraw: function (c) {
         if (!best) return;
         var area = c.chartArea, edge = columns(c, best[0], best[1]);
         c.ctx.save();
-        c.ctx.fillStyle = token("--c-sea-tint");
+        c.ctx.fillStyle = soft(sea, 0.04);
         c.ctx.fillRect(edge[0], area.top, edge[1] - edge[0], area.bottom - area.top);
-        c.ctx.fillStyle = token("--c-sea-edge");
-        c.ctx.fillRect(edge[0], area.top, edge[1] - edge[0], 2);
         c.ctx.restore();
+      },
+      afterDatasetsDraw: function (c) {
+        if (!best) return;
+        var area = c.chartArea, edge = columns(c, best[0], best[1]);
+        var left = Math.round(edge[0] + 3) + 0.5, right = Math.round(edge[1] - 3) - 0.5, top = Math.round(area.top) + 0.5;
+        var ctx = c.ctx;
+        ctx.save();
+        ctx.strokeStyle = soft(sea, 0.7);
+        ctx.lineWidth = 1.5;
+        ctx.lineJoin = "round";
+        ctx.beginPath();                                    // ⌐ ¬ : down 5 px at both ends
+        ctx.moveTo(left, top + 5);
+        ctx.lineTo(left, top);
+        ctx.lineTo(right, top);
+        ctx.lineTo(right, top + 5);
+        ctx.stroke();
+        ctx.font = "600 11px " + token("--font-body");
+        if (ctx.measureText(bestName).width < right - left - 8) {
+          ctx.fillStyle = sea;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "bottom";
+          ctx.fillText(bestName, (left + right) / 2, top - 4);
+        }
+        ctx.restore();
       }
     };
     var hoverLine = {                                       // a faint guide line through the hovered hour
@@ -838,7 +951,8 @@
                 var h = hours[item.dataIndex];
                 if (item.datasetIndex === 0) return "Waves  " + item.parsed.y.toFixed(1) + " m";
                 var side = windSide(h) ? " \u00b7 " + windSide(h) : "";
-                return "Wind  " + Math.round(item.parsed.y) + " km/h" + side;
+                var strong = item.parsed.y > STRONG_WIND ? ", strong" : "";
+                return "Wind  " + Math.round(item.parsed.y) + " km/h" + strong + side;
               },
               footer: function (items) { return hours[items[0].dataIndex].rating; }   // in the rating's ink
             }

@@ -17,7 +17,10 @@ const windUrl = "https://api.open-meteo.com/v1/forecast?latitude=" + lat +
 
 async function loadForecast() {
   try {
-    const [m, w] = await Promise.all([fetch(marineUrl), fetch(windUrl)]);
+    // NEW: give up after 15 s, so a hung request ends in "Try again" instead of loading forever
+    const signal = AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined;
+    // /NEW
+    const [m, w] = await Promise.all([fetch(marineUrl, {signal}), fetch(windUrl, {signal})]); // NEW: + signal
     if (!m.ok || !w.ok) throw new Error("Open-Meteo " + m.status + " / " + w.status);
     const marine = (await m.json()).hourly;
     // NEW: the weather answer also has a daily block (sunrise, sunset)
@@ -29,13 +32,22 @@ async function loadForecast() {
     const res = await fetch("/api/forecast/" + spotKey, {
       method: "POST",
       headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({marine: marine, wind: wind, daily: daily}) // NEW: + daily
+      body: JSON.stringify({marine: marine, wind: wind, daily: daily}), // NEW: + daily
+      signal: signal // NEW
     });
     const data = await res.json();
     if (!data.ok) throw new Error(data.error);
+    if (!data.days.length) throw new Error("No forecast days."); // NEW: never leave the page blank
     box.innerHTML = data.html;
     // NEW: tell day-picker.js the days are now in the page (and hand it the data)
     box.dispatchEvent(new CustomEvent("forecast:loaded", { bubbles: true, detail: { days: data.days } }));
+    // /NEW
+    // NEW: after "Try again", move keyboard focus on to the selected day
+    if (document.activeElement === box) {
+      const tab = document.querySelector('.sw-daytab[aria-selected="true"]');
+      if (tab) tab.focus();
+    }
+    box.removeAttribute("tabindex");
     // /NEW
   } catch (e) {
     console.error(e);

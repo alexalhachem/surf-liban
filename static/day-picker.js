@@ -3,14 +3,15 @@
 // forecast.js puts the days into #forecast-days, then fires "forecast:loaded"
 // with the same data as JSON (event.detail.days). This file turns each
 // <section class="day" data-date="YYYY-MM-DD"> into a tab panel and builds the
-// day cards (Today, Tomorrow, "Tue 8 Dec": icon, rating, waves) inside
+// day cards (Today, Tomorrow, "Tue 8 Dec": rating, waves) inside
 // .sw-slot--daypicker. Switching days only hides/shows panels: no refetch.
 // It also fills in each day's hero card (sky icon + word, air and water
 // temperature, wind in words, a one-line summary), puts the surf-rating icon
 // in front of every rating word, flags strong wind with the wind icon, builds
 // the detail tiles (swell, wind, water, light) and draws the selected day's
-// wave & wind chart (Chart.js, see drawChart). Every day is filled in once, when
-// the forecast arrives, so switching days changes everything in one step.
+// hour-by-hour view (Chart.js chart + aligned rows, see drawChart). Every day is
+// filled in once, when the forecast arrives, so switching days changes
+// everything in one step.
 //
 // Keyboard (WAI-ARIA tabs pattern): Left/Right arrows move between days,
 // Home/End jump to the first/last day, Tab moves into the visible day.
@@ -18,13 +19,11 @@
 (function () {
   "use strict";
 
-  var STRONG_WIND = 25;   // km/h: above this, the wind icon shows (hero, hour chips, chart rows)
+  var STRONG_WIND = 25;   // km/h: above this, the wind icon shows (hero, chart rows)
 
   var WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
                 "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  // forecast.js asks Open-Meteo for Beirut time, so "today" means today in Beirut.
-  var FORECAST_TIME_ZONE = "Asia/Beirut";
   var MS_PER_DAY = 24 * 60 * 60 * 1000;
 
   // ---------- dates (no timezone shifting) ----------
@@ -41,11 +40,11 @@
     return Math.round(Date.UTC(date.y, date.m - 1, date.d) / MS_PER_DAY);
   }
 
-  // Today's calendar date in the forecast's time zone.
+  // Today's calendar date in the forecast's time zone (Beirut).
   function todayInForecastZone() {
     try {
       var parts = new Intl.DateTimeFormat("en-US", {
-        timeZone: FORECAST_TIME_ZONE, year: "numeric", month: "numeric", day: "numeric"
+        timeZone: SurfWindow.TIME_ZONE, year: "numeric", month: "numeric", day: "numeric"
       }).formatToParts(new Date());
       var get = function (type) {
         return Number(parts.filter(function (x) { return x.type === type; })[0].value);
@@ -74,7 +73,6 @@
 
   // ---------- weather and surf: icons, day numbers, the one-line summary ----------
 
-  var FIRST_HOUR = 6, LAST_HOUR = 17;   // daylight hours, same as api_client.py
   var WINDY = 15;                       // km/h: above this the wind costs points in api_client.py
 
   // Open-Meteo WMO weather_code -> the name of an icon in static/img/icons/.
@@ -123,21 +121,49 @@
     });
   }
 
-  // Hour chips: the wind icon beside the speed, only when it's strong.
-  function addWindIcons(root) {
-    Array.prototype.forEach.call(root.querySelectorAll(".sw-chip__wind[data-speed]"), function (el) {
-      if (Number(el.getAttribute("data-speed")) > STRONG_WIND) {
-        el.insertBefore(iconElement("wind", "Strong wind"), el.firstChild);
-      }
-    });
+  function strongWindIcon() { return iconElement("wind", "Strong wind"); }
+
+  // "Offshore", "Calm"... or null when the hour has no wind label.
+  function windSide(h) {
+    return h.wind_label && h.wind_label !== "Unavailable" ? h.wind_label : null;
   }
 
-  // The hours between FIRST_HOUR and LAST_HOUR.
+  // Wind sides too long for a narrow hour column (or the hero) on one line get a
+  // short form. The full words stay in a tooltip (title) and for screen readers.
+  var WIND_SHORT = { "Cross-onshore": "X-onshore", "Cross-shore": "X-shore", "Offshore-ish": "Off-ish" };
+
+  // <span class="sw-wind-side">: shows `short`, says `full`.
+  function windText(full, short) {
+    var el = document.createElement("span");
+    el.className = "sw-wind-side";
+    if (!short || short === full) { el.textContent = full; return el; }
+    el.title = full;
+    var seen = document.createElement("span");
+    seen.setAttribute("aria-hidden", "true");
+    seen.textContent = short;
+    var said = document.createElement("span");
+    said.className = "sw-visually-hidden";
+    said.textContent = full;
+    el.appendChild(seen);
+    el.appendChild(said);
+    return el;
+  }
+
+  // The day's hours (the hours the app rates, same as api_client.py).
   function daylight(day) {
     return day.hours.filter(function (h) {
       var hour = Number(h.time.slice(11, 13));
-      return hour >= FIRST_HOUR && hour <= LAST_HOUR;
+      return hour >= SurfWindow.FIRST_HOUR && hour <= SurfWindow.LAST_HOUR;
     });
+  }
+
+  // Is this hour ("06:00") in the dark? "before" first light, "after" last light,
+  // or null. Uses the day's sunrise/sunset ("06:30"); no sun times = never dark.
+  // Display only: the rating of the hour comes from api_client.py, unchanged.
+  function darkness(day, time) {
+    if (day.sunrise && time < day.sunrise) return "before";
+    if (day.sunset && time > day.sunset) return "after";
+    return null;
   }
 
   // All non-missing values of one field, e.g. values(hours, "air_temp").
@@ -210,7 +236,6 @@
     return "4/3 full suit";
   }
 
-
   // The day's sky in one icon. Rain and storms win over the most common sky,
   // so a rainy day never reads "Partly cloudy" just because some hours were dry.
   function dayIcon(hours) {
@@ -223,27 +248,37 @@
 
   function temperature(t) { return t === null ? "\u2013" : Math.round(t) + "\u00b0C"; }
 
-  function waveRange(waves) {
-    var min = waves.min.toFixed(1), max = waves.max.toFixed(1);
-    return (min === max ? max : min + "\u2013" + max) + " m";
-  }
-
   // "Light offshore", "Strong onshore", "Calm". Same limits as api_client.py.
+  // Returns {full, short}: short swaps a long side for its short form
+  // ("Strong cross-onshore" -> "Strong X-onshore") so it stays on one line.
   function windWords(hours) {
     var speed = average(values(hours, "wind_speed"));
-    if (speed === null) return "\u2013";
-    if (speed < 3) return "Calm";
-    var strength = speed <= WINDY ? "Light" : speed <= 25 ? "Moderate" : speed <= 40 ? "Strong" : "Very strong";
-    var side = mostCommon(values(hours, "wind_label").filter(function (l) {
-      return l !== "Calm" && l !== "Unavailable";
-    }));
-    return side ? strength + " " + side.toLowerCase() : strength;
+    if (speed === null) return { full: "\u2013", short: "\u2013" };
+    if (speed < 3) return { full: "Calm", short: "Calm" };
+    var strength = speed <= WINDY ? "Light" : speed <= STRONG_WIND ? "Moderate" : speed <= 40 ? "Strong" : "Very strong";
+    var side = mostCommon(hours.map(windSide).filter(function (s) { return s && s !== "Calm"; }));
+    if (!side) return { full: strength, short: strength };
+    var short = WIND_SHORT[side] || side;
+    if (short.charAt(0) !== "X") short = short.toLowerCase();   // keep the X of "X-onshore"
+    return { full: strength + " " + side.toLowerCase(), short: strength + " " + short };
+  }
+
+  // A Dangerous day's best window, said as a calmer spell (the hero's label
+  // becomes "Calmer spell"): "From 13:00", "Until 10:00", "Around 13:00" or
+  // "11:00 to 14:00". `hours` are the day's hours, to know where the day ends.
+  function calmerWords(win, hours) {
+    var first = hours.length ? hours[0].time.slice(11, 16) : null;
+    var last = hours.length ? hours[hours.length - 1].time.slice(11, 16) : null;
+    if (win.start === win.end) return "Around " + win.start;
+    if (win.end === last) return "From " + win.start;
+    if (win.start === first) return "Until " + win.end;
+    return win.start + " to " + win.end;
   }
 
   // "this morning", "around midday", "in the afternoon", "all day"
   function whenWords(start, end, isToday) {
     var from = Number(start.slice(0, 2)), to = Number(end.slice(0, 2));
-    if (from <= FIRST_HOUR + 1 && to >= LAST_HOUR - 1) return "all day";
+    if (from <= SurfWindow.FIRST_HOUR + 1 && to >= SurfWindow.LAST_HOUR - 1) return "all day";
     if (from >= 11 && from < 14) return "around midday";
     return (isToday ? "this " : "in the ") + (from < 11 ? "morning" : "afternoon");
   }
@@ -277,8 +312,10 @@
     return text + ".";
   }
 
-  // Hero card: sky icon + word, temperatures, wind, sentence.
-  function fillDay(panel, day, hours, sky, isToday) {
+  // Hero card: sky icon + word, temperatures, wind, sentence (and, on a
+  // Dangerous day, the best window as a calmer spell).
+  function fillDay(panel, day, hours, isToday) {
+    var sky = dayIcon(hours);
     var box = panel.querySelector(".sw-now__sky");
     if (box) {
       var skyIcon = document.createElement("span");  // the only weather icon on the page
@@ -293,8 +330,7 @@
     var air = Math.max.apply(null, values(hours, "air_temp"));
     var facts = {
       air: temperature(isFinite(air) ? air : null),               // warmest daylight hour
-      water: temperature(average(values(hours, "water_temp"))),
-      wind: windWords(hours)
+      water: temperature(average(values(hours, "water_temp")))
     };
     Object.keys(facts).forEach(function (key) {
       var dd = panel.querySelector('[data-fact="' + key + '"]');
@@ -302,8 +338,17 @@
     });
     var speed = average(values(hours, "wind_speed"));
     var wind = panel.querySelector('[data-fact="wind"]');
-    if (wind && speed !== null && speed > STRONG_WIND) {
-      wind.insertBefore(iconElement("wind", "Strong wind"), wind.firstChild);
+    if (wind) {
+      var words = windWords(hours);
+      wind.textContent = "";
+      wind.appendChild(windText(words.full, words.short));
+      if (speed !== null && speed > STRONG_WIND) wind.insertBefore(strongWindIcon(), wind.firstChild);
+    }
+    // Dangerous day: "Calmer spell · From 13:00", not a "Best window" with a Fair/Good badge
+    var spell = panel.querySelector(".sw-fact--window");
+    if (spell && day.rating.label === "Dangerous" && day.window) {
+      spell.querySelector("dt").textContent = "Calmer spell";
+      spell.querySelector("dd").textContent = calmerWords(day.window, hours);
     }
     var line = panel.querySelector(".sw-now__sentence");
     if (line) line.textContent = daySentence(day, hours, isToday);
@@ -364,10 +409,17 @@
     // Wind
     var windSpeed = average(values(hours, "wind_speed"));
     var windFrom = meanDirection(values(hours, "wind_direction"));
-    var side = mostCommon(values(hours, "wind_label").filter(function (l) { return l !== "Unavailable"; }));
+    var side = mostCommon(hours.map(windSide).filter(Boolean));
+    var windLine = windFrom === null ? null : line("from " + compassPoint(windFrom), null, windFrom);
+    if (windLine && side) {                                 // "X-onshore \u00b7 from SW" (full words for screen readers)
+      var said = document.createElement("span");
+      said.appendChild(windText(side, WIND_SHORT[side]));
+      said.appendChild(document.createTextNode(" \u00b7 " + windLine.lastChild.textContent));
+      windLine.replaceChild(said, windLine.lastChild);
+    }
     tile("Wind", "wind",
       windSpeed === null ? "\u2013" : Math.round(windSpeed) + " km/h",
-      windFrom === null ? [] : [line((side ? side + " \u00b7 " : "") + "from " + compassPoint(windFrom), null, windFrom)]);
+      windLine ? [windLine] : []);
 
     // Water
     var water = average(values(hours, "water_temp"));
@@ -384,26 +436,37 @@
   var chartCard = null;    // its card, inside the selected day's .sw-day__more slot
   var chartShown = false;  // only the first chart animates; switching days is instant
 
-  // Draws the chart card for one day (daylight hours) under its hourly strip:
+  // Draws the day's hour-by-hour card (the page's one hourly view):
   //  - wave height: a soft filled area on the left axis (m), each stretch coloured
   //    by its hour's rating (the theme's rating colours);
   //  - wind speed: a line on the right axis (km/h);
-  //  - the best window: a light band behind the data;
+  //  - the best window (a "calmer spell" on a Dangerous day): a light band behind
+  //    the data, exactly as wide as its hour columns;
+  //  - hours before first light / after last light: dimmed and marked "Dark";
   //  - under the chart, an HTML table with one column per hour, lined up with the
-  //    points: time; rating icon + word; wave height; wind arrow + side (and the
-  //    wind icon when strong). The table is also what screen readers get.
+  //    points: time (+ "Dark"); rating icon + word; wave height; wind arrow, speed
+  //    and side (and the wind icon when strong). The table is also what screen
+  //    readers get, and it still shows if Chart.js didn't load.
   // The old chart is destroyed first, so charts never stack. Chart.js redraws on
   // resize; the "alignRows" plugin then moves the table under the new plot area.
   // On small screens the chart and table scroll sideways together (CSS).
   function drawChart(panel, day) {
-    var Chart = window.Chart;                               // from the CDN script tag
+    var Chart = window.Chart;                               // from the CDN script tag (may be missing)
     if (chart) { chart.destroy(); chart = null; }
     if (chartCard) { chartCard.remove(); chartCard = null; }
     var slot = panel.querySelector(".sw-day__more");
-    if (!slot || !day || !Chart) return;                   // no data, or Chart.js didn't load
+    if (!slot || !day) return;
 
     var hours = daylight(day);
     var times = hours.map(function (h) { return h.time.slice(11, 16); });
+    var dark = times.map(function (t) { return darkness(day, t); });   // "before" / "after" / null
+    var anyDark = dark.some(Boolean);
+    function darkWords(i) {                                 // "Before first light (06:30)"
+      return dark[i] === "before" ? "Before first light (" + day.sunrise + ")"
+                                  : "After last light (" + day.sunset + ")";
+    }
+    // On a Dangerous day the best window is only a calmer spell (see fillDay)
+    var bestName = day.rating.label === "Dangerous" ? "Calmer spell" : "Best window";
 
     // Theme colours, read from theme.css so the chart matches the page.
     var css = getComputedStyle(document.documentElement);
@@ -423,43 +486,58 @@
     var best = day.window ? [times.indexOf(day.window.start), times.indexOf(day.window.end)] : null;
     if (best && (best[0] < 0 || best[1] < 0)) best = null;
 
-    // --- the card ---
+    // --- the card (without Chart.js: the same card, rows only) ---
     chartCard = document.createElement("section");
-    chartCard.className = "sw-panel sw-chart";
+    chartCard.className = "sw-panel sw-chart" + (Chart ? "" : " is-rows-only");
     chartCard.setAttribute("aria-labelledby", "chart-title");
     chartCard.style.setProperty("--hours", hours.length);
     chartCard.innerHTML =
       '<div class="sw-chart__head">' +
-        '<h3 class="sw-chart__title" id="chart-title">Waves &amp; wind</h3>' +
+        '<h3 class="sw-chart__title" id="chart-title">Hour by hour</h3>' +
         '<ul class="sw-chart__legend" aria-hidden="true">' +
-          '<li><span class="sw-chart__key sw-chart__key--waves"></span>Waves (m)</li>' +
-          '<li><span class="sw-chart__key sw-chart__key--wind"></span>Wind (km/h)</li>' +
-          (best ? '<li><span class="sw-chart__key sw-chart__key--best"></span>Best window</li>' : "") +
+          (Chart ? '<li><span class="sw-chart__key sw-chart__key--waves"></span>Waves (m)</li>' +
+                   '<li><span class="sw-chart__key sw-chart__key--wind"></span>Wind (km/h)</li>' : "") +
+          (best ? '<li><span class="sw-chart__key sw-chart__key--best"></span>' + bestName + "</li>" : "") +
+          (anyDark ? '<li><span class="sw-chart__key sw-chart__key--dark"></span>Dark</li>' : "") +
         "</ul>" +
       "</div>" +
-      '<div class="sw-chart__scroll" tabindex="0" role="group" aria-label="Waves and wind by hour">' +
+      '<div class="sw-chart__scroll" tabindex="0" role="group" aria-label="Hour by hour: rating, waves and wind">' +
         '<div class="sw-chart__inner">' +
-          '<div class="sw-chart__canvas"><canvas role="img" aria-label="Chart of wave height and wind speed by hour. The same numbers are in the table below it."></canvas></div>' +
+          (Chart ? '<div class="sw-chart__canvas"><canvas role="img" aria-label="Chart of wave height and wind speed by hour. The same numbers are in the table below it."></canvas></div>' : "") +
           '<table class="sw-chart__table"><caption class="sw-visually-hidden">Rating, waves and wind by hour</caption><thead><tr></tr></thead><tbody></tbody></table>' +
         "</div>" +
       "</div>";
 
     // --- the table: the times head the columns, then one row each for
-    //     rating, waves and wind (every cell says what it is: "Good", "1.2 m", "Onshore") ---
+    //     rating, waves and wind (every cell says what it is: "Good", "1.2 m", "12 km/h Onshore") ---
     var body = chartCard.querySelector("tbody");
     function inBest(i) { return best && i >= best[0] && i <= best[1]; }
+    function columnClass(i) {                               // shading shared by the whole column
+      return [inBest(i) ? "is-best" : "", dark[i] ? "is-dark" : ""].join(" ").trim();
+    }
     times.forEach(function (t, i) {
       var th = document.createElement("th");
       th.scope = "col";
+      th.className = columnClass(i);
       th.textContent = t;
-      if (inBest(i)) th.className = "is-best";
+      if (dark[i]) {                                        // "Dark" under the time; screen readers hear why
+        var tag = document.createElement("span");
+        tag.className = "sw-chart__dark";
+        tag.setAttribute("aria-hidden", "true");
+        tag.textContent = "Dark";
+        var why = document.createElement("span");
+        why.className = "sw-visually-hidden";
+        why.textContent = ", dark: " + darkWords(i).toLowerCase();
+        th.appendChild(tag);
+        th.appendChild(why);
+      }
       chartCard.querySelector("thead tr").appendChild(th);
     });
     function row(cell) {
       var tr = document.createElement("tr");
       hours.forEach(function (h, i) {
         var td = document.createElement("td");
-        if (inBest(i)) td.className = "is-best";
+        td.className = columnClass(i);
         var content = cell(h);
         if (typeof content === "string") td.textContent = content; else td.appendChild(content);
         tr.appendChild(td);
@@ -475,40 +553,84 @@
     row(function (h) {                                      // waves
       return h.wave_height === null ? "\u2013" : h.wave_height.toFixed(1) + " m";
     });
-    row(function (h) {                                      // wind
+    row(function (h) {                                      // wind: arrow (+ strong icon), speed, side
       var box = document.createElement("span");
       box.className = "sw-chart__wind";
       var marks = document.createElement("span");
       marks.className = "sw-chart__marks";
       if (h.wind_direction !== null) marks.appendChild(travelArrow(h.wind_direction, "sw-chart__arrow"));
-      if (h.wind_speed !== null && h.wind_speed > STRONG_WIND) marks.appendChild(iconElement("wind", "Strong wind"));
+      if (h.wind_speed !== null && h.wind_speed > STRONG_WIND) marks.appendChild(strongWindIcon());
       box.appendChild(marks);
-      var side = document.createElement("span");
-      side.textContent = h.wind_label && h.wind_label !== "Unavailable" ? h.wind_label : "\u2013";
-      box.appendChild(side);
+      if (h.wind_speed !== null) {
+        var speed = document.createElement("span");
+        speed.className = "sw-chart__speed";
+        speed.textContent = Math.round(h.wind_speed) + " km/h";
+        var pause = document.createElement("span");         // read as "12 km/h, Onshore", not "12 km/hOnshore"
+        pause.className = "sw-visually-hidden";
+        pause.textContent = ", ";
+        speed.appendChild(pause);
+        box.appendChild(speed);
+      }
+      var side = windSide(h);
+      box.appendChild(side ? windText(side, WIND_SHORT[side]) : document.createTextNode("\u2013"));
       return box;
     });
     addRatingIcons(body);
     slot.appendChild(chartCard);                            // in the page first: Chart.js measures it
+    if (!Chart) return;                                     // Chart.js didn't load: the rows alone
 
-    // --- two small plugins ---
+    // --- three small plugins. All of them use the same hour columns: the plot
+    //     split into equal slices, one per hour, the point in the middle of each
+    //     (x axis "offset"). The table under the chart uses the very same slices. ---
+    function columns(c, from, to) {                         // [left, right] pixels of hours from..to
+      var x = c.scales.x, width = (x.right - x.left) / times.length;
+      return [x.left + from * width, x.left + (to + 1) * width];
+    }
+    function byColumn(c, alpha) {                           // left-to-right gradient with hard stops at the column edges
+      var x = c.scales.x;
+      if (!x || !(x.right > x.left)) return soft(colors[0], alpha);   // not laid out yet
+      var gradient = c.ctx.createLinearGradient(x.left, 0, x.right, 0);
+      colors.forEach(function (color, i) {
+        var fill = soft(color, alpha);
+        gradient.addColorStop(i / colors.length, fill);
+        gradient.addColorStop((i + 1) / colors.length, fill);
+      });
+      return gradient;
+    }
     var alignRows = {                                       // keep the table exactly under the plot area
       id: "alignRows",
       afterLayout: function (c) {
-        chartCard.style.setProperty("--plot-left", c.chartArea.left + "px");
-        chartCard.style.setProperty("--plot-width", (c.chartArea.right - c.chartArea.left) + "px");
+        chartCard.style.setProperty("--plot-left", c.scales.x.left + "px");
+        chartCard.style.setProperty("--plot-width", (c.scales.x.right - c.scales.x.left) + "px");
       }
     };
-    var bestBand = {                                        // light band behind the best window
+    var bestBand = {                                        // light band behind the best window's columns
       id: "bestBand",
       beforeDatasetsDraw: function (c) {
         if (!best) return;
-        var area = c.chartArea, half = (area.right - area.left) / times.length / 2;
-        var left = c.scales.x.getPixelForValue(best[0]) - half;
-        var right = c.scales.x.getPixelForValue(best[1]) + half;
+        var area = c.chartArea, edge = columns(c, best[0], best[1]);
         c.ctx.save();
         c.ctx.fillStyle = token("--c-sea-tint");
-        c.ctx.fillRect(left, area.top, right - left, area.bottom - area.top);
+        c.ctx.fillRect(edge[0], area.top, edge[1] - edge[0], area.bottom - area.top);
+        c.ctx.restore();
+      }
+    };
+    var nightShade = {                                      // dims the dark hours (drawn over the data)
+      id: "nightShade",
+      afterDatasetsDraw: function (c) {
+        var area = c.chartArea, veil = token("--c-night-veil"), tint = token("--c-night");
+        c.ctx.save();
+        for (var i = 0; i < dark.length; i++) {
+          if (!dark[i]) continue;
+          var j = i;
+          while (j + 1 < dark.length && dark[j + 1]) j++;   // one rectangle per run: no seams
+          var edge = columns(c, i, j);
+          [veil, tint].forEach(function (fill) {
+            c.ctx.fillStyle = fill;
+            c.ctx.fillRect(edge[0], area.top, edge[1] - edge[0], area.bottom - area.top);
+          });
+          i = j;
+        }
         c.ctx.restore();
       }
     };
@@ -529,12 +651,10 @@
           fill: "origin",
           tension: 0.35,
           borderWidth: 2,
-          borderColor: colors[0],
-          backgroundColor: soft(colors[0], 0.28),
-          segment: {                                        // each stretch in its hour's rating colour
-            borderColor: function (ctx) { return colors[ctx.p0DataIndex]; },
-            backgroundColor: function (ctx) { return soft(colors[ctx.p0DataIndex], 0.28); }
-          },
+          // each hour's rating colour fills its whole column, edge to edge (not point to
+          // point), so colour changes line up with the band and the rows below
+          borderColor: function (ctx) { return byColumn(ctx.chart, 1); },
+          backgroundColor: function (ctx) { return byColumn(ctx.chart, 0.28); },
           pointRadius: 3,
           pointHoverRadius: 5,
           pointBackgroundColor: colors,
@@ -582,11 +702,18 @@
             padding: 10, cornerRadius: 10, displayColors: false,
             itemSort: function (a, b) { return a.datasetIndex - b.datasetIndex; },   // waves, then wind
             callbacks: {
-              title: function (items) { return times[items[0].dataIndex]; },
+              title: function (items) {
+                var i = items[0].dataIndex;
+                return times[i] + (dark[i] ? " · Dark" : "");
+              },
+              afterTitle: function (items) {                // "Before first light (06:30)"
+                var i = items[0].dataIndex;
+                return dark[i] ? darkWords(i) : "";
+              },
               label: function (item) {
                 var h = hours[item.dataIndex];
                 if (item.datasetIndex === 0) return "Waves: " + item.parsed.y.toFixed(1) + " m";
-                var side = h.wind_label && h.wind_label !== "Unavailable" ? " \u00b7 " + h.wind_label : "";
+                var side = windSide(h) ? " \u00b7 " + windSide(h) : "";
                 return "Wind: " + Math.round(item.parsed.y) + " km/h" + side;
               },
               footer: function (items) { return "Rating: " + hours[items[0].dataIndex].rating; }
@@ -594,7 +721,7 @@
           }
         }
       },
-      plugins: [alignRows, bestBand]
+      plugins: [alignRows, bestBand, nightShade]
     });
     chartShown = true;
     if (document.fonts) document.fonts.ready.then(function () { if (chart) chart.update("none"); });
@@ -608,10 +735,9 @@
     if (!panels.length || !mount) return;
 
     var today = todayInForecastZone();
-    var byDate = {};                      // this page's data, by date (may be empty)
-    (days || []).forEach(function (d) { byDate[d.date] = d; });
-    addRatingIcons(box);                  // hero, best window, hour chips
-    addWindIcons(box);
+    var byDate = {};                      // this page's data, by date
+    days.forEach(function (d) { byDate[d.date] = d; });
+    addRatingIcons(box);                  // hero, best window
 
     var list = document.createElement("div");
     list.className = "sw-daytabs";
@@ -621,7 +747,9 @@
     var tabs = panels.map(function (panel, i) {
       var iso = panel.getAttribute("data-date");
       var tabId = "day-tab-" + i;
-      var panelId = panel.id || "day-panel-" + i;
+      var panelId = "day-panel-" + i;
+      var friendly = friendlyLabel(iso, today);
+      var full = shortDate(parseIsoDate(iso));
 
       var tab = document.createElement("button");
       tab.type = "button";
@@ -629,20 +757,19 @@
       tab.id = tabId;
       tab.setAttribute("role", "tab");
       tab.setAttribute("aria-controls", panelId);
-      tab.title = shortDate(parseIsoDate(iso)); // full date on hover for Today/Tomorrow
+      tab.title = full;                         // full date on hover for Today/Tomorrow
 
       var label = document.createElement("span");
       label.className = "sw-daytab__label";
-      label.textContent = friendlyLabel(iso, today);
+      label.textContent = friendly;
       tab.appendChild(label);
       // What a screen reader says for the card: "Today, Mon 7 Dec: Good, waves 0.8 to 1.2 metres"
-      var spoken = label.textContent === tab.title ? tab.title : label.textContent + ", " + tab.title;
+      var spoken = friendly === full ? full : friendly + ", " + full;
 
       // Day card: rating (icon + word + colour) and wave range.
       var info = byDate[iso];
       if (info) {
         var hours = daylight(info);
-        var sky = dayIcon(hours);
         var badge = document.createElement("span");
         badge.className = "sw-rating sw-rating--" + info.rating.label.toLowerCase();
         badge.textContent = info.rating.label;
@@ -652,18 +779,17 @@
         if (info.waves) {
           var waves = document.createElement("span");
           waves.className = "sw-daytab__waves";
-          waves.textContent = waveRange(info.waves);
+          waves.textContent = SurfWindow.waveRange(info.waves);
           tab.appendChild(waves);
-          spoken += ", waves " + waveRange(info.waves).replace("\u2013", " to ").replace(" m", " metres");
+          spoken += ", waves " + SurfWindow.waveWords(info.waves);
         }
-        fillDay(panel, info, hours, sky, friendlyLabel(iso, today) === "Today");
+        fillDay(panel, info, hours, friendly === "Today");
         fillTiles(panel, info, hours);
       }
 
       // Day heading: "Today · Mon 7 Dec", "Tomorrow · Tue 8 Dec", or "Wed 9 Dec".
       var heading = panel.querySelector(".sw-day__date");
       if (heading) {
-        var friendly = friendlyLabel(iso, today), full = shortDate(parseIsoDate(iso));
         heading.textContent = friendly;
         if (friendly !== full) {
           var when = document.createElement("span");
@@ -744,10 +870,6 @@
   // ---------- hook into forecast.js ----------
 
   document.addEventListener("forecast:loaded", function (e) {
-    buildPicker(e.target, e.detail && e.detail.days);
+    buildPicker(e.target, e.detail.days);
   });
-
-  // In case the days were already in the page before this file ran.
-  var box = document.getElementById("forecast-days");
-  if (box && box.querySelector("section.day[data-date]")) buildPicker(box);
 })();

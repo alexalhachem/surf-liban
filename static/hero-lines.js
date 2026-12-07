@@ -21,7 +21,7 @@
     "My happiness comes in waves."
   ];
 
-  // Small label above the spot cards (it also names that list for screen readers).
+  // Small label above the spot list (it also names that list for screen readers).
   var SPOT_LABELS = [
     "Pick your break",
     "Where are we paddling out?",

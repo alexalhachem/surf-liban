@@ -125,8 +125,6 @@
 
   // ---------- 2. today's wave height, one request for every spot ----------
 
-  var FIRST_HOUR = 6, LAST_HOUR = 17;   // same daylight hours as the forecast page
-
   // Python's round(x, 1): halves go to the even digit (2.25 -> 2.2). Matching it
   // keeps these numbers identical to the "Waves" range on each forecast page.
   function roundLikePython(x) {
@@ -143,7 +141,7 @@
     for (var i = 0; i < hourly.time.length; i++) {
       var hour = Number(hourly.time[i].slice(11, 13));
       var h = hourly.wave_height[i];
-      if (hour >= FIRST_HOUR && hour <= LAST_HOUR && h !== null && h !== undefined) heights.push(h);
+      if (hour >= SurfWindow.FIRST_HOUR && hour <= SurfWindow.LAST_HOUR && h !== null && h !== undefined) heights.push(h);
     }
     if (!heights.length) return null;
     return { min: roundLikePython(Math.min.apply(null, heights)),
@@ -152,14 +150,12 @@
 
   function showWaves(stop, range) {
     var slot = stop.querySelector(".sw-stop__waves");
-    var lo = range.min.toFixed(1), hi = range.max.toFixed(1);
     var seen = document.createElement("span");
     seen.setAttribute("aria-hidden", "true");
-    seen.textContent = lo === hi ? lo + " m" : lo + "–" + hi + " m";
+    seen.textContent = SurfWindow.waveRange(range);
     var heard = document.createElement("span");
     heard.className = "sw-visually-hidden";
-    heard.textContent = lo === hi ? ", waves " + lo + " metres today"
-                                  : ", waves " + lo + " to " + hi + " metres today";
+    heard.textContent = ", waves " + SurfWindow.waveWords(range) + " today";
     slot.appendChild(seen);
     slot.appendChild(heard);
   }
@@ -168,7 +164,8 @@
   var longs = stops.map(function (s) { return s.getAttribute("data-long"); });
   var url = "https://marine-api.open-meteo.com/v1/marine?latitude=" + lats.join(",") +
     "&longitude=" + longs.join(",") +
-    "&hourly=wave_height&timezone=Asia%2FBeirut&forecast_days=1&cell_selection=sea";
+    "&hourly=wave_height&timezone=" + encodeURIComponent(SurfWindow.TIME_ZONE) +
+    "&forecast_days=1&cell_selection=sea";
 
   route.classList.add("is-loading");
   var controller = window.AbortController ? new AbortController() : null;

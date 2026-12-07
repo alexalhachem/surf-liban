@@ -617,7 +617,7 @@
       seg.style.gridColumn = (from + 1) + " / span " + span;
       if (darkHead && darkHead < span) seg.style.setProperty("--dark-head", (darkHead / span * 100) + "%");
       if (darkTail) seg.style.setProperty("--dark-tail", (darkTail / span * 100) + "%");
-      seg.title = (from === to ? times[from] : times[from] + "–" + times[to]) + ": " + hours[from].rating;
+      seg.title = hours[from].rating + (from === to ? " at " + times[from] : " from " + times[from] + " to " + times[to]);
       var word = document.createElement("span");
       word.className = "sw-track__word";
       word.textContent = hours[from].rating;
@@ -626,10 +626,18 @@
       from = to + 1;
     }
     addRatingIcons(track);
+    // Each segment shows icon + word if they fit; else the word alone, a touch
+    // smaller ("is-compact", e.g. a one-hour "Dangerous"); else the icon alone
+    // ("is-tight"), with the rating and hour in its tooltip.
     function fitTrack() {
+      function fits(s) { return s.scrollWidth <= s.clientWidth + 1; }
       Array.prototype.forEach.call(track.children, function (s) {
-        s.classList.remove("is-tight");
-        if (s.scrollWidth > s.clientWidth + 1) s.classList.add("is-tight");
+        s.classList.remove("is-compact", "is-tight");
+        if (fits(s)) return;
+        s.classList.add("is-compact");
+        if (fits(s)) return;
+        s.classList.remove("is-compact");
+        s.classList.add("is-tight");
       });
     }
 

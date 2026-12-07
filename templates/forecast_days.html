@@ -9,7 +9,8 @@
       <h2 class="sw-now__date"><time class="sw-day__date" datetime="{{ day.date }}">{{ day.date }}</time></h2>
       <p class="sw-now__answer">
         <span class="sw-now__rating sw-rating--{{ day.rating.label|lower }}">{{ day.rating.label }}</span>
-        {%- if day.waves %} <span class="sw-now__wave"><span class="sw-now__dot" aria-hidden="true">&middot;</span> {{ day.waves.max }}<span class="sw-now__unit"> m</span></span>{% endif %}
+        {#- NEW: "max" after the figure: it is the day's highest wave #}
+        {%- if day.waves %} <span class="sw-now__wave" title="Highest wave of the day ({{ day.waves.min }} to {{ day.waves.max }} m)"><span class="sw-now__dot" aria-hidden="true">&middot;</span> {{ day.waves.max }}<span class="sw-now__unit"> m</span><span class="sw-now__max"> max</span></span>{% endif %}
       </p>
       <div class="sw-now__sky"></div>
       <p class="sw-now__sentence"></p>

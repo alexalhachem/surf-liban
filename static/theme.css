@@ -2116,3 +2116,29 @@ body:has(.sw-forecast) :is(.nav.sw-nav, .footer.sw-footer) {
 @media (prefers-reduced-motion: reduce) {
   .sw-day.is-entering { animation: none; }
 }
+
+/* ===== NEW: forecast — micro-polish (one-hour track segments, "max", tile balance) ===== */
+/* Rating track: a segment too narrow for icon + word shows the word alone, a touch
+   smaller; if even that doesn't fit, the icon alone, centred and a little larger.
+   Same pill either way; the tooltip names the rating and the hour(s). */
+.sw-track .sw-track__seg.is-compact { padding-inline: 2px; font-size: calc(var(--step--2) * 0.9); }
+.sw-track .sw-track__seg.is-compact .sw-icon { display: none; }
+.sw-track .sw-track__seg.is-tight { padding-inline: 0; }
+.sw-track .sw-track__seg.is-tight .sw-icon { width: 1.2em; height: 1.2em; }
+.sw-track__seg[title] { cursor: help; }
+
+/* Hero: a quiet "MAX" after the wave figure (it's the day's highest wave) */
+.sw-now__max {
+  margin-left: 0.3em;
+  font-family: var(--font-body);
+  font-size: var(--step--2);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--c-ink-faint);
+}
+
+/* Tiles: the words start on the same line in both tiles of a row (headlines share a
+   baseline); the compass sits centred in the room beside them */
+.sw-tile > .sw-tile__body { flex: 1 1 auto; align-items: center; }
+.sw-tile__body > .sw-tile__text { align-self: flex-start; }

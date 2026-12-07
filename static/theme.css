@@ -1610,3 +1610,77 @@ button[type=submit],
   .sw-main:has(> .sw-spots) .sw-hero { container-type: inline-size; }   /* the title sizes to its column */
   .sw-main:has(> .sw-spots) .sw-hero h1 { font-size: min(var(--step-5), 16cqi); }
 }
+
+/* ===== NEW: phones (up to 30rem / 480px): compact nav, spot header and spacing ===== */
+/* Goal: on the forecast page the first screen shows the spot name AND the day's rating.
+   - Nav on one row: the wave mark alone stands for the brand (its name is still read
+     out), less padding. Links keep their 44px touch height (tap targets below); if a
+     row ever runs out of room, the nav still wraps rather than overflow.
+   - Spot header: "← All spots" and "Log in to save this spot." (or the favorites
+     button) share the first row, then a smaller title and subtitle.
+   - Less empty space above the content, tighter panels and gaps.
+   Desktop is untouched: everything here is inside this media query. */
+@media (max-width: 30rem) {
+  /* Nav */
+  .nav.sw-nav {
+    margin-top: var(--space-2xs);
+    padding: var(--space-3xs);
+    gap: var(--space-3xs) var(--space-2xs);
+  }
+  .sw-nav .brand { min-width: var(--tap-min-coarse); justify-content: center; }
+  .sw-nav .brand > span {                       /* the words: hidden, still the link's name */
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .sw-nav .sw-brand__mark { width: 1.75rem; }
+
+  /* Page */
+  .container.sw-main { padding-top: var(--space-s); padding-bottom: var(--space-l); gap: var(--space-s); }
+  :is(.sw-forecast, .sw-favs) .sw-panel:not(.sw-empty) { padding: var(--space-s); }
+  .detail.sw-forecast,
+  .sw-days { gap: var(--space-s); }
+
+  /* Spot header: [← All spots ........ Log in to save this spot.] / Title / subtitle */
+  .sw-page-head {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    grid-template-areas:
+      "back  action"
+      "title title"
+      "sub   sub";
+    align-items: center;
+    gap: 0 var(--space-2xs);
+  }
+  .sw-page-head > div { display: contents; }    /* its back link, title and subtitle join the grid */
+  .sw-back { grid-area: back; margin: 0; }
+  .sw-page-head h1 { grid-area: title; font-size: var(--step-3); }
+  .sw-page-head__sub { grid-area: sub; margin-top: var(--space-3xs); font-size: var(--step--2); }
+  .sw-page-head > form,
+  .sw-page-head > .sw-login-hint { grid-area: action; justify-self: end; text-align: end; }
+  .sw-page-head .btn { padding-inline: var(--space-s); }
+  .sw-login-hint a {                            /* a full-size touch target around "Log in" */
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tap-min-coarse);
+    padding-inline: var(--space-3xs);
+  }
+
+  /* Home: less air above the title, a slightly smaller title */
+  .sw-hero { padding-block: var(--space-s) 0; }
+  .sw-hero::before {                            /* the soft glow follows the new padding */
+    inset: 0 calc(-1 * var(--space-m)) calc(-1 * var(--space-s));
+  }
+  .sw-hero h1 { font-size: var(--step-4); }
+  /* Coast panel header: label and "Waves today" stay on one row (a long label wraps
+     on its own side, instead of pushing "Waves today" onto a line of its own) */
+  .sw-coast__head { flex-wrap: nowrap; padding-inline: var(--space-3xs); }
+  .sw-coast__head .sw-section-label { min-width: 0; }
+  .sw-coast__legend { flex: none; white-space: nowrap; }
+  .sw-coast__head :is(.sw-section-label, .sw-coast__legend) { letter-spacing: 0.1em; }   /* a touch tighter caps */
+}

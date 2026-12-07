@@ -370,14 +370,35 @@
   }
 
   // Light: a soft arc over the horizon, first light at its left foot, last light
-  // at its right foot (the times sit right under them), the sun at the top.
-  function daylightArc() {
+  // at its right foot (the times sit right under them). `now` (0 to 1, today only,
+  // while it's light) puts a sun on the arc at the current time; otherwise no sun.
+  function daylightArc(now) {
     var box = document.createElement("div");
     box.className = "sw-arc";
     box.setAttribute("aria-hidden", "true");
-    box.innerHTML = '<span class="sw-arc__sky"><span class="sw-arc__sun"></span></span>' +
-      '<span class="sw-arc__horizon"></span>';
+    var sun = "";
+    if (now !== null && now !== undefined) {
+      var angle = Math.PI * (1 - now);                    // left foot (pi) -> top (pi/2) -> right foot (0)
+      sun = '<span class="sw-arc__sun" style="left:' + (50 + 50 * Math.cos(angle)).toFixed(2) +
+            '%;top:' + (100 - 100 * Math.sin(angle)).toFixed(2) + '%"></span>';
+    }
+    box.innerHTML = '<span class="sw-arc__sky">' + sun + '</span><span class="sw-arc__horizon"></span>';
     return box;
+  }
+
+  // Where "now" is between first and last light today (0 to 1), in Beirut time;
+  // null before first light, after last light, or without the times.
+  function daylightNow(first, last) {
+    if (!first || !last) return null;
+    try {
+      var parts = new Intl.DateTimeFormat("en-GB", {
+        timeZone: SurfWindow.TIME_ZONE, hour: "2-digit", minute: "2-digit", hour12: false
+      }).formatToParts(new Date());
+      var get = function (type) { return Number(parts.filter(function (x) { return x.type === type; })[0].value); };
+      var mins = function (hhmm) { return Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5)); };
+      var t = (get("hour") % 24 * 60 + get("minute") - mins(first)) / (mins(last) - mins(first));
+      return t >= 0 && t <= 1 ? t : null;
+    } catch (e) { return null; }
   }
 
   // "06:30", "16:27" -> "9 h 57 min" (null without both times)
@@ -389,7 +410,7 @@
     return { h: Math.floor(m / 60), min: m % 60 };
   }
 
-  function fillTiles(panel, day, hours) {
+  function fillTiles(panel, day, hours, isToday) {
     var list = panel.querySelector(".sw-tiles");
     if (!list) return;
 
@@ -487,7 +508,7 @@
     });
     var lightBelow = document.createElement("div");
     lightBelow.className = "sw-tile__light";
-    if (length) lightBelow.appendChild(daylightArc());
+    if (length) lightBelow.appendChild(daylightArc(isToday ? daylightNow(day.sunrise, day.sunset) : null));
     lightBelow.appendChild(times);
     tile("light", "Light", "sunny",
       [length ? figure(length.min ? [[String(length.h), " h"], [String(length.min), " min"]] : [[String(length.h), " h"]], " ") : dash(),
@@ -579,18 +600,23 @@
         "</div>" +
       "</div>";
 
-    // --- the rating track: one segment per run of hours with the same rating (dark
-    //     hours make their own, dimmed, segments). A segment too narrow for its word
-    //     keeps just the icon; the word is in its title and in the table. ---
+    // --- the rating track: one segment per run of hours with the same rating, dark
+    //     or not; dark hours are only shaded inside it (at its start and/or end, as
+    //     first light / last light fall at the day's edges). A segment too narrow
+    //     for its word keeps just the icon; the word is in its title and the table. ---
     var track = chartCard.querySelector(".sw-track");
     for (var from = 0; from < hours.length; ) {
       var to = from;
-      while (to + 1 < hours.length && hours[to + 1].rating === hours[from].rating &&
-             !dark[to + 1] === !dark[from]) to++;
+      while (to + 1 < hours.length && hours[to + 1].rating === hours[from].rating) to++;
+      var span = to - from + 1, darkHead = 0, darkTail = 0;
+      while (darkHead < span && dark[from + darkHead]) darkHead++;
+      while (darkTail < span - darkHead && dark[to - darkTail]) darkTail++;
       var seg = document.createElement("span");
       seg.className = "sw-rating sw-rating--" + hours[from].rating.toLowerCase() + " sw-track__seg" +
-                      (dark[from] ? " is-dark" : "");
-      seg.style.gridColumn = (from + 1) + " / span " + (to - from + 1);
+                      (darkHead === span ? " is-dark" : "");
+      seg.style.gridColumn = (from + 1) + " / span " + span;
+      if (darkHead && darkHead < span) seg.style.setProperty("--dark-head", (darkHead / span * 100) + "%");
+      if (darkTail) seg.style.setProperty("--dark-tail", (darkTail / span * 100) + "%");
       seg.title = (from === to ? times[from] : times[from] + "–" + times[to]) + ": " + hours[from].rating;
       var word = document.createElement("span");
       word.className = "sw-track__word";
@@ -798,9 +824,9 @@
         c.ctx.fillStyle = inkFaint;
         c.ctx.textBaseline = "bottom";
         c.ctx.textAlign = "right";
-        c.ctx.fillText("m", c.scales.y.right - TICK_GAP, area.top - 6);
+        c.ctx.fillText("m", c.scales.y.right - TICK_GAP, area.top - 11);
         c.ctx.textAlign = "left";
-        c.ctx.fillText("km/h", c.scales.y1.left + TICK_GAP, area.top - 6);
+        c.ctx.fillText("km/h", c.scales.y1.left + TICK_GAP, area.top - 11);
         c.ctx.restore();
       }
     };
@@ -883,7 +909,7 @@
         animation: reduceMotion || chartShown ? false : { duration: 450 },
         transitions: { active: { animation: { duration: calm } } },
         interaction: { mode: "index", intersect: false },
-        layout: { padding: { top: 22 } },                   // room for the axis units
+        layout: { padding: { top: 26 } },                   // room for the axis units, clear of the top number
         scales: {
           x: { offset: true, grid: { display: false }, border: { display: false }, ticks: { display: false } },
           y: {                                              // metres, one decimal
@@ -999,7 +1025,7 @@
           spoken += ", waves " + SurfWindow.waveWords(info.waves);
         }
         fillDay(panel, info, hours, friendly === "Today");
-        fillTiles(panel, info, hours);
+        fillTiles(panel, info, hours, friendly === "Today");
       }
 
       // Day heading: "Today · Mon 7 Dec", "Tomorrow · Tue 8 Dec", or "Wed 9 Dec".
@@ -1064,7 +1090,18 @@
       drawChart(panels[index], byDate[panels[index].getAttribute("data-date")]);   // chart for this day
       scrollTabIntoStrip(tabs[index]);
       updateEdges();
-      if (fromUser) tabs[index].focus({ preventScroll: true });
+      if (fromUser) {
+        tabs[index].focus({ preventScroll: true });
+        // a short fade-in of the new day (CSS: .is-entering, none under reduced motion)
+        var shown = panels[index];
+        shown.classList.remove("is-entering");
+        void shown.offsetWidth;                                // restart the animation
+        shown.classList.add("is-entering");
+        shown.addEventListener("animationend", function done() {
+          shown.classList.remove("is-entering");
+          shown.removeEventListener("animationend", done);
+        });
+      }
     }
 
     // Tiny screens: slide the strip (not the page) so the chosen tab is in view.

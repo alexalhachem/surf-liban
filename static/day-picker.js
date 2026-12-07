@@ -128,26 +128,9 @@
     return h.wind_label && h.wind_label !== "Unavailable" ? h.wind_label : null;
   }
 
-  // Wind sides too long for a narrow hour column (or the hero) on one line get a
-  // short form. The full words stay in a tooltip (title) and for screen readers.
-  var WIND_SHORT = { "Cross-onshore": "X-onshore", "Cross-shore": "X-shore", "Offshore-ish": "Off-ish" };
-
-  // <span class="sw-wind-side">: shows `short`, says `full`.
-  function windText(full, short) {
-    var el = document.createElement("span");
-    el.className = "sw-wind-side";
-    if (!short || short === full) { el.textContent = full; return el; }
-    el.title = full;
-    var seen = document.createElement("span");
-    seen.setAttribute("aria-hidden", "true");
-    seen.textContent = short;
-    var said = document.createElement("span");
-    said.className = "sw-visually-hidden";
-    said.textContent = full;
-    el.appendChild(seen);
-    el.appendChild(said);
-    return el;
-  }
+  // Wind sides are always written in full ("Cross-onshore", never "X-onshore"):
+  // the hero sizes its text to fit them (theme.css), and the chart's hour columns
+  // keep the side in their title, the tooltip and the screen-reader text.
 
   // The day's hours (the hours the app rates, same as api_client.py).
   function daylight(day) {
@@ -240,19 +223,14 @@
 
   function temperature(t) { return t === null ? "\u2013" : Math.round(t) + "\u00b0C"; }
 
-  // "Light offshore", "Strong onshore", "Calm". Same limits as api_client.py.
-  // Returns {full, short}: short swaps a long side for its short form
-  // ("Strong cross-onshore" -> "Strong X-onshore") so it stays on one line.
+  // "Light offshore", "Strong cross-onshore", "Calm". Same limits as api_client.py.
   function windWords(hours) {
     var speed = average(values(hours, "wind_speed"));
-    if (speed === null) return { full: "\u2013", short: "\u2013" };
-    if (speed < 3) return { full: "Calm", short: "Calm" };
+    if (speed === null) return "\u2013";
+    if (speed < 3) return "Calm";
     var strength = speed <= WINDY ? "Light" : speed <= STRONG_WIND ? "Moderate" : speed <= 40 ? "Strong" : "Very strong";
     var side = mostCommon(hours.map(windSide).filter(function (s) { return s && s !== "Calm"; }));
-    if (!side) return { full: strength, short: strength };
-    var short = WIND_SHORT[side] || side;
-    if (short.charAt(0) !== "X") short = short.toLowerCase();   // keep the X of "X-onshore"
-    return { full: strength + " " + side.toLowerCase(), short: strength + " " + short };
+    return side ? strength + " " + side.toLowerCase() : strength;
   }
 
   // A Dangerous day's best window, said as a calmer spell (the hero's label
@@ -331,9 +309,7 @@
     var speed = average(values(hours, "wind_speed"));
     var wind = panel.querySelector('[data-fact="wind"]');
     if (wind) {
-      var words = windWords(hours);
-      wind.textContent = "";
-      wind.appendChild(windText(words.full, words.short));
+      wind.textContent = windWords(hours);                  // full words: "Strong cross-onshore"
       if (speed !== null && speed > STRONG_WIND) wind.insertBefore(strongWindIcon(), wind.firstChild);
     }
     // Dangerous day: "Calmer spell · From 13:00", not a "Best window" with a Fair/Good badge
@@ -483,7 +459,7 @@
     var windFrom = meanDirection(values(hours, "wind_direction"));
     tile("wind", "Wind", "wind",
       [windSpeed === null ? dash() : figure([[String(Math.round(windSpeed)), " km/h"]]),
-       windSpeed === null ? null : line(windWords(hours).full.replace(/^./, function (c) { return c.toUpperCase(); }), "sw-tile__detail sw-tile__detail--strong"),
+       windSpeed === null ? null : line(windWords(hours).replace(/^./, function (c) { return c.toUpperCase(); }), "sw-tile__detail sw-tile__detail--strong"),
        windFrom === null ? null : line(from(windFrom))],
       windFrom === null ? null : compassRose(windFrom));
 
@@ -818,7 +794,7 @@
       afterDraw: function (c) {
         var area = c.chartArea;
         c.ctx.save();
-        c.ctx.font = "500 11px " + token("--font-body");
+        c.ctx.font = "500 11px " + (token("--font-figures") || token("--font-body"));
         c.ctx.fillStyle = inkFaint;
         c.ctx.textBaseline = "bottom";
         c.ctx.textAlign = "right";
@@ -851,8 +827,9 @@
     // --- the chart ---
     var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     var calm = reduceMotion ? 0 : 150;                      // ms for hover changes (none if motion is reduced)
-    var font = token("--font-body");
-    Chart.defaults.font.family = font;
+    var font = token("--font-body");                        // tooltips: the page's text font
+    var figures = token("--font-figures") || font;          // axis numbers: the figure font (Jost)
+    Chart.defaults.font.family = figures;
     Chart.defaults.font.size = 11;
     Chart.defaults.color = inkFaint;
     function ratingInk(label) {

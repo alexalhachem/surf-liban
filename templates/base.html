@@ -14,6 +14,9 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Fraunces:opsz,wght,SOFT@9..144,300..600,0..100&display=swap">
   <link rel="stylesheet" href="{{ url_for('static', filename='theme.css') }}">
   <!-- /NEW -->
+  <!-- NEW: extra head tags for one page (the forecast page loads its figure font here) -->
+  {% block head %}{% endblock %}
+  <!-- /NEW -->
 </head>
 <body>
   <!-- NEW: background photo (static/background.js). Runs before anything is painted:

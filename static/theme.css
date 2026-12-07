@@ -866,7 +866,7 @@ button.loading::after {
 
 /* The four facts sit side by side; each is as wide as its words (plus a fair share of
    the spare room), so when space runs out a whole fact moves to the next line instead
-   of its words wrapping ("Strong X-onshore" stays on one line). */
+   of its words wrapping ("Strong cross-onshore" stays on one line). */
 .sw-now__facts {
   grid-area: facts;
   margin: var(--space-m) 0 0;
@@ -1200,9 +1200,6 @@ button.loading::after {
   --c-night-key:  rgba(20, 50, 74, 0.16);     /* legend swatch (a little stronger, it's tiny) */
   --night-icon:   0.55;                       /* icon opacity in dark hours (the words stay readable) */
 }
-
-/* Wind side: short form shown ("X-onshore"); the full words are in the title + for screen readers */
-.sw-wind-side[title] { cursor: help; }
 
 /* Dark hours: a night tint over the column (on top of the best-window tint, if any),
    text in the faint ink (still >= 4.5:1), icons dimmed */
@@ -1628,7 +1625,6 @@ button.loading::after {
    The "All spots" link and the save / log-in action stay where they were. */
 .sw-forecast .sw-page-head { padding-block: var(--space-s); row-gap: var(--space-2xs); }
 .sw-forecast .sw-page-head h1 { font-size: var(--step-3); line-height: var(--leading-tight); }
-.sw-forecast .sw-page-head__sub { margin-top: var(--space-3xs); font-size: var(--step--2); }
 .sw-forecast .sw-back { margin-bottom: 0; }
 
 /* ===== NEW: forecast skeleton (loading) ===== */
@@ -1854,3 +1850,111 @@ button[type=submit],
   .sw-coast__legend { flex: none; white-space: nowrap; }
   .sw-coast__head :is(.sw-section-label, .sw-coast__legend) { letter-spacing: 0.1em; }   /* a touch tighter caps */
 }
+
+/* ===== NEW: forecast — wider page, figure font, one spot card with a save flag ===== */
+/* Forecast pages only:
+   - up to 80rem (1280px) wide, fluid below (other pages keep --content-max); the nav
+     and footer follow, so the page's edges still line up;
+   - Jost (loaded by forecast.html) for the big numbers and headings, like a clean
+     dashboard; running text stays in the body font;
+   - the spot header and the day picker are one card: a compact top row
+     (All spots | spot name ........ flag) with the day tabs under it;
+   - the wind's side is always written in full ("Strong cross-onshore"): on narrow
+     cards the hero's figures step down a size so it stays on one line. */
+:root {
+  --font-figures: "Jost", "Figtree", system-ui, sans-serif;
+  --content-forecast: 80rem;
+}
+
+/* Width */
+.container.sw-main:has(> .sw-forecast) { max-width: calc(var(--content-forecast) + 2 * var(--gutter)); }
+.sw-main > .detail.sw-forecast { max-width: var(--content-forecast); }
+body:has(.sw-forecast) :is(.nav.sw-nav, .footer.sw-footer) {
+  width: min(100% - 2 * var(--gutter), var(--content-forecast));
+}
+
+/* Figure font */
+.sw-forecast :is(h1, .sw-now__date, .sw-now__answer, .sw-fact dd, .sw-daytab__waves,
+                 .sw-chart__wave, .sw-chart__figure, .sw-chart__table th,
+                 .sw-tile__value, .sw-arc__time strong) {
+  font-family: var(--font-figures);
+  font-variation-settings: normal;
+}
+.sw-forecast :is(h1, .sw-now__answer) { font-weight: var(--weight-medium); letter-spacing: -0.015em; }
+.sw-forecast .sw-now__date { font-weight: var(--weight-medium); }
+
+/* Hero wind: one line, full words; a size smaller on narrow cards */
+.sw-fact dd[data-fact="wind"] { white-space: nowrap; }
+@container day (max-width: 28rem) {
+  .sw-fact dd { font-size: var(--step-0); }
+}
+
+/* One spot card: [← All spots | Batroun .......... flag] / [day tabs] */
+.sw-forecast .sw-spot-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "back title action"
+    "days days  days";
+  align-items: center;
+  gap: var(--space-xs) var(--space-s);
+  padding: var(--space-s);
+}
+.sw-forecast .sw-spot-head > div:not(.sw-slot) { display: contents; }   /* back link and title join the grid */
+.sw-forecast .sw-spot-head > .sw-slot--daypicker { display: block; }
+.sw-forecast .sw-spot-head > .sw-slot--daypicker:empty { display: none; }
+.sw-forecast .sw-spot-head .sw-back {
+  grid-area: back;
+  margin: 0;
+  padding-right: var(--space-s);
+  border-right: var(--border-w) solid var(--c-line);       /* a hairline between "All spots" and the name */
+}
+.sw-forecast .sw-spot-head h1 {
+  grid-area: title;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--step-3);
+  line-height: var(--leading-tight);
+  overflow-wrap: anywhere;
+}
+.sw-forecast .sw-spot-head > :is(form, .sw-flag) { grid-area: action; justify-self: end; margin: 0; }
+.sw-forecast .sw-spot-head > .sw-slot--daypicker { grid-area: days; }
+/* Inside the card the picker loses its own glass frame; a faint inset groups the tabs */
+.sw-spot-head .sw-daypicker {
+  border: 0;
+  border-radius: var(--radius-m);
+  background: color-mix(in srgb, var(--c-ink) 4%, transparent);
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+          backdrop-filter: none;
+}
+/* While loading, the skeleton's separate day-picker card would stand alone: hide it */
+.sw-forecast .sw-skeleton__days { display: none; }
+
+/* Save flag: an icon button (a link to log in when logged out), 44px, round, with a tooltip */
+.sw-icon--flag       { -webkit-mask-image: url("img/icons/flag.svg");       mask-image: url("img/icons/flag.svg"); }
+.sw-icon--flag-check { -webkit-mask-image: url("img/icons/flag_check.svg"); mask-image: url("img/icons/flag_check.svg"); }
+.sw-flag {
+  display: inline-grid;
+  place-items: center;
+  width: var(--tap-min-coarse);
+  height: var(--tap-min-coarse);
+  padding: 0;
+  border: var(--border-w) solid var(--c-sea-edge);
+  border-radius: 50%;
+  background: var(--c-glass-strong);
+  color: var(--c-sea-deep);
+  cursor: pointer;
+  text-decoration: none;
+  transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease),
+              border-color var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
+}
+.sw-flag:hover { background: var(--c-foam); border-color: var(--c-sea); color: var(--c-sea); }
+.sw-flag:active { transform: translateY(var(--press)); }
+.sw-flag .sw-icon { width: 1.375rem; height: 1.375rem; }
+.sw-flag.is-saved { background: var(--c-sea-deep); border-color: transparent; color: var(--c-foam); }   /* saved: filled */
+.sw-flag.is-saved:hover { background: var(--c-sea); color: var(--c-foam); }
+/* While the form sends: dimmed, no spinner (style.css greys disabled buttons and adds one) */
+.sw-flag:disabled { background: var(--c-glass-strong); opacity: var(--opacity-disabled); cursor: progress; transform: none; }
+.sw-flag.is-saved:disabled { background: var(--c-sea-deep); }
+.sw-flag.loading::after { display: none; }

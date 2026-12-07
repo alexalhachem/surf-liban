@@ -1,17 +1,22 @@
 {% extends "base.html" %}
 {% block title %}{{ spot.name }} &middot; Surf forecast{% endblock %}{# NEW: spot name in the tab title #}
+<!-- NEW: Jost, the forecast page's figure font (big numbers, headings): see --font-figures in theme.css -->
+{% block head %}
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&display=swap">
+{% endblock %}
+<!-- /NEW -->
 {% block content %}
 <!-- NEW: added class "sw-forecast" -->
 <article class="detail sw-forecast">
 <!-- /NEW -->
-  <!-- NEW: page header panel (back link, subtitle; wraps the original h1 + favorites forms) -->
-  <header class="sw-panel sw-page-head">
+  <!-- NEW: one card for the spot: a compact top row (back link, spot name, save flag) with the
+       day picker under it. Wraps the original h1 + favorites forms. -->
+  <header class="sw-panel sw-page-head sw-spot-head">
     <div>
       <a class="sw-back" href="{{ url_for('home') }}">&larr; All spots</a>
   <!-- /NEW -->
   <h1>{{ spot.name }}</h1>
-  <!-- NEW: subtitle -->
-      <p class="sw-page-head__sub">Surf forecast &middot; next 4 days &middot; daylight hours</p>
+  <!-- NEW -->
     </div>
   <!-- /NEW -->
 
@@ -20,27 +25,37 @@
       <form method="post" action="{{ url_for('favorites_remove') }}">
         <input type="hidden" name="spot_key" value="{{ spot_key }}">
         <input type="hidden" name="next" value="{{ request.path }}">
-        <button class="btn remove">Remove from favorites</button>
+        <!-- NEW: flag icon button (was the text button "Remove from favorites") -->
+        <button class="sw-flag remove is-saved" aria-label="Remove {{ spot.name }} from favorites" title="Saved &middot; remove from favorites">
+          <span class="sw-icon sw-icon--flag-check" aria-hidden="true"></span>
+        </button>
+        <!-- /NEW -->
       </form>
     {% else %}
       <form method="post" action="{{ url_for('favorites_add') }}">
         <input type="hidden" name="spot_key" value="{{ spot_key }}">
         <input type="hidden" name="spot_name" value="{{ spot.name }}">
         <input type="hidden" name="next" value="{{ request.path }}">
-        <button class="btn save">Save to favorites</button>
+        <!-- NEW: flag icon button (was the text button "Save to favorites") -->
+        <button class="sw-flag save" aria-label="Save {{ spot.name }}" title="Save to favorites">
+          <span class="sw-icon sw-icon--flag" aria-hidden="true"></span>
+        </button>
+        <!-- /NEW -->
       </form>
     {% endif %}
   {% else %}
-    <!-- NEW: added class "sw-login-hint" -->
-    <p class="sw-login-hint"><a href="{{ url_for('login') }}">Log in</a> to save this spot.</p>
+    <!-- NEW: logged out: the same flag, as a link to the login page (was "Log in to save this spot.") -->
+    <a class="sw-flag" href="{{ url_for('login') }}" aria-label="Save {{ spot.name }}: log in first" title="Log in to save this spot">
+      <span class="sw-icon sw-icon--flag" aria-hidden="true"></span>
+    </a>
     <!-- /NEW -->
   {% endif %}
-  <!-- NEW: end of header panel -->
-  </header>
-  <!-- /NEW -->
 
-  <!-- NEW: day picker — static/day-picker.js builds the tabs in here (hidden while empty) -->
+  <!-- NEW: day picker, inside the spot card — static/day-picker.js builds the tabs in here
+       (hidden while empty) -->
   <div class="sw-slot sw-slot--daypicker"></div>
+  <!-- end of the spot card -->
+  </header>
   <!-- /NEW -->
 
   <!-- NEW: added class "sw-days" (id and data- attributes unchanged) + a calm skeleton

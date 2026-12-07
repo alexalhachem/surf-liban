@@ -6,11 +6,13 @@ const spotKey = box.dataset.spot;
 const marineUrl = "https://marine-api.open-meteo.com/v1/marine?latitude=" + lat +
   "&longitude=" + long +
   "&hourly=wave_height,swell_wave_height,swell_wave_period,swell_wave_direction" +
+  ",sea_surface_temperature" + // NEW: water temperature
   "&timezone=Asia%2FBeirut&forecast_days=4&cell_selection=sea";
 
 const windUrl = "https://api.open-meteo.com/v1/forecast?latitude=" + lat +
   "&longitude=" + long +
   "&hourly=wind_speed_10m,wind_direction_10m" +
+  ",weather_code,temperature_2m&daily=sunrise,sunset" + // NEW: sky, air temperature, sun times
   "&timezone=Asia%2FBeirut&forecast_days=4&wind_speed_unit=kmh";
 
 async function loadForecast() {
@@ -18,12 +20,16 @@ async function loadForecast() {
     const [m, w] = await Promise.all([fetch(marineUrl), fetch(windUrl)]);
     if (!m.ok || !w.ok) throw new Error("Open-Meteo " + m.status + " / " + w.status);
     const marine = (await m.json()).hourly;
-    const wind = (await w.json()).hourly;
+    // NEW: the weather answer also has a daily block (sunrise, sunset)
+    const weather = await w.json();
+    const wind = weather.hourly;
+    const daily = weather.daily;
+    // /NEW
 
     const res = await fetch("/api/forecast/" + spotKey, {
       method: "POST",
       headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({marine: marine, wind: wind})
+      body: JSON.stringify({marine: marine, wind: wind, daily: daily}) // NEW: + daily
     });
     const data = await res.json();
     if (!data.ok) throw new Error(data.error);

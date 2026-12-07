@@ -35,7 +35,7 @@ def api_forecast(spot_key):
         abort(404)
     data = request.get_json(silent=True) or {}
     try:
-        days = api_client.build_forecast(data["marine"], data["wind"])
+        days = api_client.build_forecast(data["marine"], data["wind"], data.get("daily"))
     except (KeyError, TypeError, ValueError, IndexError):
         return jsonify({"ok": False, "error": "Bad forecast data."}), 400
     html = render_template("forecast_days.html", days=days)

@@ -7,7 +7,7 @@
 (function () {
   "use strict";
 
-  // Under the big "Surf Window" title.
+  // Under the big "Surf Liban" title.
   var LEADS = [
     "Ready to grab your board?",
     "Skip the coffee run. The sea is serving.",

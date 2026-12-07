@@ -437,16 +437,20 @@
   var chartShown = false;  // only the first chart animates; switching days is instant
 
   // Draws the day's hour-by-hour card (the page's one hourly view):
-  //  - wave height: a soft filled area on the left axis (m), each stretch coloured
-  //    by its hour's rating (the theme's rating colours);
-  //  - wind speed: a line on the right axis (km/h);
-  //  - the best window (a "calmer spell" on a Dangerous day): a light band behind
-  //    the data, exactly as wide as its hour columns;
+  //  - wave height: a thin line on the left axis (m) over an area that fades
+  //    downward, each hour's column in its rating colour;
+  //  - wind speed: a thin dashed line on the right axis (km/h);
+  //  - the best window (a "calmer spell" on a Dangerous day): a light band with a
+  //    thin cap on top, exactly as wide as its hour columns;
   //  - hours before first light / after last light: dimmed and marked "Dark";
-  //  - under the chart, an HTML table with one column per hour, lined up with the
-  //    points: time (+ "Dark"); rating icon + word; wave height; wind arrow, speed
-  //    and side (and the wind icon when strong). The table is also what screen
-  //    readers get, and it still shows if Chart.js didn't load.
+  //  - under the chart, lined up with the points:
+  //      a slim rating track, one labelled segment per run of hours with the same
+  //      rating (one "Dangerous" from 07:00 to 12:00, not the word six times);
+  //      a table with one column per hour: time (+ "Dark"), wave height, and wind
+  //      as arrow + speed (+ the strong-wind icon); the wind's side is in the
+  //      cell's title, the tooltip and the screen-reader text.
+  //    The table is what screen readers get (every hour also says its rating),
+  //    and it still shows if Chart.js didn't load.
   // The old chart is destroyed first, so charts never stack. Chart.js redraws on
   // resize; the "alignRows" plugin then moves the table under the new plot area.
   // On small screens the chart and table scroll sideways together (CSS).
@@ -480,7 +484,8 @@
       return "rgba(" + (n >> 16) + ", " + ((n >> 8) & 255) + ", " + (n & 255) + ", " + alpha + ")";
     }
     var colors = hours.map(function (h) { return ratingColor(h.rating); });
-    var ink = token("--c-ink"), inkSoft = token("--c-ink-soft"), grid = token("--c-line");
+    var ink = token("--c-ink"), inkSoft = token("--c-ink-soft"), inkFaint = token("--c-ink-faint");
+    var grid = token("--c-line");
 
     // Best window as column numbers, e.g. 07:00-10:00 -> [1, 4]
     var best = day.window ? [times.indexOf(day.window.start), times.indexOf(day.window.end)] : null;
@@ -504,12 +509,41 @@
       '<div class="sw-chart__scroll" tabindex="0" role="group" aria-label="Hour by hour: rating, waves and wind">' +
         '<div class="sw-chart__inner">' +
           (Chart ? '<div class="sw-chart__canvas"><canvas role="img" aria-label="Chart of wave height and wind speed by hour. The same numbers are in the table below it."></canvas></div>' : "") +
-          '<table class="sw-chart__table"><caption class="sw-visually-hidden">Rating, waves and wind by hour</caption><thead><tr></tr></thead><tbody></tbody></table>' +
+          '<div class="sw-track" aria-hidden="true"></div>' +   // seen only: the table says each hour's rating
+          '<table class="sw-chart__table"><caption class="sw-visually-hidden">Waves, rating and wind by hour</caption><thead><tr></tr></thead><tbody></tbody></table>' +
         "</div>" +
       "</div>";
 
-    // --- the table: the times head the columns, then one row each for
-    //     rating, waves and wind (every cell says what it is: "Good", "1.2 m", "12 km/h Onshore") ---
+    // --- the rating track: one segment per run of hours with the same rating (dark
+    //     hours make their own, dimmed, segments). A segment too narrow for its word
+    //     keeps just the icon; the word is in its title and in the table. ---
+    var track = chartCard.querySelector(".sw-track");
+    for (var from = 0; from < hours.length; ) {
+      var to = from;
+      while (to + 1 < hours.length && hours[to + 1].rating === hours[from].rating &&
+             !dark[to + 1] === !dark[from]) to++;
+      var seg = document.createElement("span");
+      seg.className = "sw-rating sw-rating--" + hours[from].rating.toLowerCase() + " sw-track__seg" +
+                      (dark[from] ? " is-dark" : "");
+      seg.style.gridColumn = (from + 1) + " / span " + (to - from + 1);
+      seg.title = (from === to ? times[from] : times[from] + "–" + times[to]) + ": " + hours[from].rating;
+      var word = document.createElement("span");
+      word.className = "sw-track__word";
+      word.textContent = hours[from].rating;
+      seg.appendChild(word);
+      track.appendChild(seg);
+      from = to + 1;
+    }
+    addRatingIcons(track);
+    function fitTrack() {
+      Array.prototype.forEach.call(track.children, function (s) {
+        s.classList.remove("is-tight");
+        if (s.scrollWidth > s.clientWidth + 1) s.classList.add("is-tight");
+      });
+    }
+
+    // --- the table: the times head the columns, then one row for waves ("2.6 m",
+    //     plus the hour's rating for screen readers) and one for wind ("39 km/h") ---
     var body = chartCard.querySelector("tbody");
     function inBest(i) { return best && i >= best[0] && i <= best[1]; }
     function columnClass(i) {                               // shading shared by the whole column
@@ -544,44 +578,51 @@
       });
       body.appendChild(tr);
     }
-    row(function (h) {                                      // rating
-      var pill = document.createElement("span");
-      pill.className = "sw-rating sw-rating--" + h.rating.toLowerCase();
-      pill.textContent = h.rating;
-      return pill;
-    });
-    row(function (h) {                                      // waves
-      return h.wave_height === null ? "\u2013" : h.wave_height.toFixed(1) + " m";
-    });
-    row(function (h) {                                      // wind: arrow (+ strong icon), speed, side
+    function figure(value, unit) {                          // "2.6" + small " m" (one space, like everywhere)
       var box = document.createElement("span");
-      box.className = "sw-chart__wind";
-      var marks = document.createElement("span");
-      marks.className = "sw-chart__marks";
-      if (h.wind_direction !== null) marks.appendChild(travelArrow(h.wind_direction, "sw-chart__arrow"));
-      if (h.wind_speed !== null && h.wind_speed > STRONG_WIND) marks.appendChild(strongWindIcon());
-      box.appendChild(marks);
-      if (h.wind_speed !== null) {
-        var speed = document.createElement("span");
-        speed.className = "sw-chart__speed";
-        speed.textContent = Math.round(h.wind_speed) + " km/h";
-        var pause = document.createElement("span");         // read as "12 km/h, Onshore", not "12 km/hOnshore"
-        pause.className = "sw-visually-hidden";
-        pause.textContent = ", ";
-        speed.appendChild(pause);
-        box.appendChild(speed);
-      }
-      var side = windSide(h);
-      box.appendChild(side ? windText(side, WIND_SHORT[side]) : document.createTextNode("\u2013"));
+      box.className = "sw-chart__figure";
+      box.appendChild(document.createTextNode(value));
+      var u = document.createElement("span");
+      u.className = "sw-chart__unit";
+      u.textContent = " " + unit;
+      box.appendChild(u);
+      return box;
+    }
+    function hidden(text) {                                 // for screen readers only
+      var s = document.createElement("span");
+      s.className = "sw-visually-hidden";
+      s.textContent = text;
+      return s;
+    }
+    row(function (h) {                                      // waves (+ the rating, for screen readers)
+      var box = document.createElement("span");
+      box.className = "sw-chart__wave";
+      box.appendChild(h.wave_height === null ? document.createTextNode("\u2013") : figure(h.wave_height.toFixed(1), "m"));
+      box.appendChild(hidden(", " + h.rating));
       return box;
     });
-    addRatingIcons(body);
+    row(function (h) {                                      // wind: arrow + speed, then the strong-wind icon
+      var box = document.createElement("span");
+      box.className = "sw-chart__wind";
+      var side = windSide(h);
+      if (side) box.title = side;                           // "Cross-onshore" on hover
+      var line = document.createElement("span");
+      line.className = "sw-chart__windline";
+      if (h.wind_direction !== null) line.appendChild(travelArrow(h.wind_direction, "sw-chart__arrow"));
+      line.appendChild(h.wind_speed === null ? document.createTextNode("\u2013") : figure(Math.round(h.wind_speed), "km/h"));
+      box.appendChild(line);
+      if (h.wind_speed !== null && h.wind_speed > STRONG_WIND) box.appendChild(strongWindIcon());
+      if (side) box.appendChild(hidden(", " + side));
+      return box;
+    });
     slot.appendChild(chartCard);                            // in the page first: Chart.js measures it
+    fitTrack();
     if (!Chart) return;                                     // Chart.js didn't load: the rows alone
 
-    // --- three small plugins. All of them use the same hour columns: the plot
-    //     split into equal slices, one per hour, the point in the middle of each
-    //     (x axis "offset"). The table under the chart uses the very same slices. ---
+    // --- small plugins. They all use the same hour columns: the plot split into
+    //     equal slices, one per hour, the point in the middle of each (x axis
+    //     "offset"). The track and table under the chart use the very same slices. ---
+    var TICK_GAP = 6;                                       // px between an axis' numbers and the plot
     function columns(c, from, to) {                         // [left, right] pixels of hours from..to
       var x = c.scales.x, width = (x.right - x.left) / times.length;
       return [x.left + from * width, x.left + (to + 1) * width];
@@ -597,14 +638,40 @@
       });
       return gradient;
     }
-    var alignRows = {                                       // keep the table exactly under the plot area
+    // The waves' area: each column in its rating colour, fading from the line's
+    // highest point down to transparent. A canvas can't hold a gradient in both
+    // directions, so the columns are painted once into a canvas used as a pattern.
+    function fadeFill(c) {
+      var x = c.scales.x, y = c.scales.y, area = c.chartArea;
+      if (!area || !x || !(x.right > x.left)) return soft(colors[0], 0.18);   // not laid out yet
+      var ratio = c.currentDevicePixelRatio || 1;
+      var paint = document.createElement("canvas");
+      paint.width = Math.ceil(c.width * ratio);
+      paint.height = Math.ceil(c.height * ratio);
+      var p = paint.getContext("2d");
+      p.scale(ratio, ratio);
+      var top = Math.min(area.bottom - 1, y.getPixelForValue(Math.max.apply(null, values(hours, "wave_height").concat([0]))));
+      var width = (x.right - x.left) / colors.length;
+      colors.forEach(function (color, i) {
+        var fade = p.createLinearGradient(0, top, 0, area.bottom);
+        fade.addColorStop(0, soft(color, 0.30));
+        fade.addColorStop(1, soft(color, 0));
+        p.fillStyle = fade;
+        p.fillRect(x.left + i * width, area.top, width, area.bottom - area.top);
+      });
+      var pattern = c.ctx.createPattern(paint, "no-repeat");
+      if (pattern.setTransform && window.DOMMatrix) pattern.setTransform(new DOMMatrix().scale(1 / ratio));
+      return pattern;
+    }
+    var alignRows = {                                       // keep the track and table exactly under the plot area
       id: "alignRows",
       afterLayout: function (c) {
         chartCard.style.setProperty("--plot-left", c.scales.x.left + "px");
         chartCard.style.setProperty("--plot-width", (c.scales.x.right - c.scales.x.left) + "px");
+        fitTrack();
       }
     };
-    var bestBand = {                                        // light band behind the best window's columns
+    var bestBand = {                                        // light band + a thin cap over the best window's columns
       id: "bestBand",
       beforeDatasetsDraw: function (c) {
         if (!best) return;
@@ -612,6 +679,39 @@
         c.ctx.save();
         c.ctx.fillStyle = token("--c-sea-tint");
         c.ctx.fillRect(edge[0], area.top, edge[1] - edge[0], area.bottom - area.top);
+        c.ctx.fillStyle = token("--c-sea-edge");
+        c.ctx.fillRect(edge[0], area.top, edge[1] - edge[0], 2);
+        c.ctx.restore();
+      }
+    };
+    var hoverLine = {                                       // a faint guide line through the hovered hour
+      id: "hoverLine",
+      afterDatasetsDraw: function (c) {
+        var active = c.tooltip && c.tooltip.getActiveElements ? c.tooltip.getActiveElements() : [];
+        if (!active.length) return;
+        var area = c.chartArea, x = Math.round(active[0].element.x) + 0.5;
+        c.ctx.save();
+        c.ctx.strokeStyle = soft(ink, 0.18);
+        c.ctx.lineWidth = 1;
+        c.ctx.beginPath();
+        c.ctx.moveTo(x, area.top);
+        c.ctx.lineTo(x, area.bottom);
+        c.ctx.stroke();
+        c.ctx.restore();
+      }
+    };
+    var axisUnits = {                                       // "m" over the left axis, "km/h" over the right one
+      id: "axisUnits",
+      afterDraw: function (c) {
+        var area = c.chartArea;
+        c.ctx.save();
+        c.ctx.font = "500 11px " + token("--font-body");
+        c.ctx.fillStyle = inkFaint;
+        c.ctx.textBaseline = "bottom";
+        c.ctx.textAlign = "right";
+        c.ctx.fillText("m", c.scales.y.right - TICK_GAP, area.top - 6);
+        c.ctx.textAlign = "left";
+        c.ctx.fillText("km/h", c.scales.y1.left + TICK_GAP, area.top - 6);
         c.ctx.restore();
       }
     };
@@ -637,8 +737,15 @@
 
     // --- the chart ---
     var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    Chart.defaults.font.family = token("--font-body");
-    Chart.defaults.color = inkSoft;
+    var calm = reduceMotion ? 0 : 150;                      // ms for hover changes (none if motion is reduced)
+    var font = token("--font-body");
+    Chart.defaults.font.family = font;
+    Chart.defaults.font.size = 11;
+    Chart.defaults.color = inkFaint;
+    function ratingInk(label) {
+      var key = { Flat: "flat", Poor: "poor", Fair: "fair", Good: "good", Dangerous: "danger" }[label];
+      return token("--r-" + (key || "none") + "-ink");
+    }
     chart = new Chart(chartCard.querySelector("canvas"), {
       type: "line",
       data: {
@@ -650,15 +757,19 @@
           order: 2,
           fill: "origin",
           tension: 0.35,
-          borderWidth: 2,
+          borderWidth: 1.75,
           // each hour's rating colour fills its whole column, edge to edge (not point to
           // point), so colour changes line up with the band and the rows below
           borderColor: function (ctx) { return byColumn(ctx.chart, 1); },
-          backgroundColor: function (ctx) { return byColumn(ctx.chart, 0.28); },
-          pointRadius: 3,
-          pointHoverRadius: 5,
+          backgroundColor: function (ctx) { return fadeFill(ctx.chart); },
+          pointRadius: 2,
+          pointBorderWidth: 0,
+          pointHoverRadius: 4.5,
+          pointHoverBorderWidth: 2,
+          pointHoverBorderColor: token("--c-foam"),
+          pointHitRadius: 10,
           pointBackgroundColor: colors,
-          pointBorderColor: colors
+          pointHoverBackgroundColor: colors
         }, {
           label: "Wind",
           data: hours.map(function (h) { return h.wind_speed; }),
@@ -666,40 +777,53 @@
           order: 1,
           fill: false,
           tension: 0.35,
-          borderWidth: 2,
-          borderDash: [5, 4],
-          borderColor: inkSoft,
+          borderWidth: 1.25,
+          borderDash: [4, 4],
+          borderColor: soft(inkSoft, 0.75),
           pointRadius: 0,
-          pointHoverRadius: 4,
-          pointBackgroundColor: inkSoft
+          pointHoverRadius: 3.5,
+          pointHoverBorderWidth: 2,
+          pointHoverBorderColor: token("--c-foam"),
+          pointHoverBackgroundColor: inkSoft
         }]
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,                         // the height comes from CSS
         animation: reduceMotion || chartShown ? false : { duration: 450 },
+        transitions: { active: { animation: { duration: calm } } },
         interaction: { mode: "index", intersect: false },
-        layout: { padding: { top: 8 } },
+        layout: { padding: { top: 22 } },                   // room for the axis units
         scales: {
           x: { offset: true, grid: { display: false }, border: { display: false }, ticks: { display: false } },
-          y: {
+          y: {                                              // metres, one decimal
             position: "left", beginAtZero: true, grace: "10%",
-            grid: { color: grid }, border: { display: false },
-            ticks: { maxTicksLimit: 5 }                     // metres (the legend says so)
+            grid: { color: soft(ink, 0.06), drawTicks: false }, border: { display: false },
+            ticks: { maxTicksLimit: 4, padding: TICK_GAP, callback: function (v) { return Number(v).toFixed(1); } }
           },
-          y1: {
+          y1: {                                             // km/h, whole numbers
             position: "right", beginAtZero: true, grace: "10%",
-            grid: { display: false }, border: { display: false },
-            ticks: { maxTicksLimit: 5 }                     // km/h
+            grid: { display: false, drawTicks: false }, border: { display: false },
+            ticks: { maxTicksLimit: 4, padding: TICK_GAP, precision: 0 },
+            afterFit: function (scale) { scale.width = Math.max(scale.width, 34); }   // "km/h" fits above
           }
         },
         plugins: {
           legend: { display: false },                       // the HTML legend above says it
           tooltip: {
+            animation: { duration: calm },
             backgroundColor: token("--c-foam"),
-            titleColor: ink, bodyColor: inkSoft, footerColor: ink,
+            titleColor: ink, bodyColor: inkSoft,
+            footerColor: function (ctx) {                   // the rating word in its own ink
+              var p = ctx.tooltip && ctx.tooltip.dataPoints;
+              return p && p.length ? ratingInk(hours[p[0].dataIndex].rating) : ink;
+            },
+            titleFont: { family: font, size: 12, weight: "600" },
+            bodyFont: { family: font, size: 12 },
+            footerFont: { family: font, size: 12, weight: "600" },
+            titleMarginBottom: 4, footerMarginTop: 6, bodySpacing: 3,
             borderColor: grid, borderWidth: 1,
-            padding: 10, cornerRadius: 10, displayColors: false,
+            padding: { x: 12, y: 10 }, cornerRadius: 12, caretSize: 5, displayColors: false,
             itemSort: function (a, b) { return a.datasetIndex - b.datasetIndex; },   // waves, then wind
             callbacks: {
               title: function (items) {
@@ -712,16 +836,16 @@
               },
               label: function (item) {
                 var h = hours[item.dataIndex];
-                if (item.datasetIndex === 0) return "Waves: " + item.parsed.y.toFixed(1) + " m";
+                if (item.datasetIndex === 0) return "Waves  " + item.parsed.y.toFixed(1) + " m";
                 var side = windSide(h) ? " \u00b7 " + windSide(h) : "";
-                return "Wind: " + Math.round(item.parsed.y) + " km/h" + side;
+                return "Wind  " + Math.round(item.parsed.y) + " km/h" + side;
               },
-              footer: function (items) { return "Rating: " + hours[items[0].dataIndex].rating; }
+              footer: function (items) { return hours[items[0].dataIndex].rating; }   // in the rating's ink
             }
           }
         }
       },
-      plugins: [alignRows, bestBand, nightShade]
+      plugins: [alignRows, bestBand, nightShade, hoverLine, axisUnits]
     });
     chartShown = true;
     if (document.fonts) document.fonts.ready.then(function () { if (chart) chart.update("none"); });

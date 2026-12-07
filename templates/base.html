@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}Surf Window{% endblock %}</title>
+  <title>{% block title %}Surf Liban{% endblock %}</title>
   <!-- NEW: empty icon, so browsers don't request a missing /favicon.ico (404 in the console) -->
   <link rel="icon" href="data:,">
   <!-- /NEW -->
@@ -28,7 +28,7 @@
         <path d="M1 13c4 0 4-5 8-5s4 5 8 5 4-5 8-5 4 5 6 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
         <path d="M5 18c3 0 3-2.5 6-2.5s3 2.5 6 2.5 3-2.5 6-2.5 3 2.5 5 2.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" opacity=".45"/>
       </svg>
-      <span>Surf Window</span>
+      <span>Surf Liban</span>
     </a>
     <nav class="sw-nav__links" aria-label="Main">
       <a href="{{ url_for('home') }}"{% if request.endpoint == 'home' %} aria-current="page"{% endif %}>Home</a>
@@ -55,7 +55,7 @@
   </main>
   <!-- NEW: footer (added class + credit for whichever photo is showing; background.js fills it in) -->
   <footer class="footer sw-footer">
-    <p>&copy; Surf Window. Weather data by <a href="https://open-meteo.com/">Open-Meteo.com</a>.</p>
+    <p>&copy; Surf Liban. Weather data by <a href="https://open-meteo.com/">Open-Meteo.com</a>.</p>
     <p class="sw-photo-credit" hidden>Photo: <a href="https://www.pexels.com/">Pexels</a></p>
   </footer>
   <!-- /NEW -->

@@ -1,16 +1,10 @@
 {% extends "base.html" %}
-{% block title %}Surf Window{% endblock %}
+{% block title %}Surf Liban{% endblock %}
 {% block content %}
 <!-- NEW: hero (wraps the original h1 + p) -->
 <section class="sw-hero">
   <p class="sw-eyebrow">Lebanese coast &middot; 4&#8209;day outlook</p>
-<h1>Surf Window</h1>
-  <!-- NEW: one quiet line about what the app does. Above the lead: the lead below keeps
-       room for its longest line, so any spare space falls at the bottom, out of sight. -->
-  {% set spot_list = spots.values()|list %}
-  <p class="sw-hero__about">Today&rsquo;s waves at {{ spot_list|length }} spots from {{ spot_list[0].name }} to {{ spot_list[-1].name }}.
-    Open one for its forecast hour by hour and the best time to paddle out.</p>
-  <!-- /NEW -->
+<h1>Surf Liban</h1>
 <p class="sw-lead">Pick a spot to see how good the surf is over the next 4 days.</p>
 </section>
 <!-- /NEW -->

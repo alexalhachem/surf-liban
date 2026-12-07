@@ -1,5 +1,5 @@
 /* =====================================================================
-   NEW: Surf Window theme
+   NEW: Surf Liban theme
    ---------------------------------------------------------------------
    Loaded AFTER style.css, so anything here wins over the skeleton.
    To change the whole look, edit only the :root block below.
@@ -1187,23 +1187,7 @@ button.loading::after {
 .sw-chart__table th,
 .sw-chart__table td { padding: var(--space-3xs) 2px; vertical-align: middle; }
 .sw-chart__table th { font-weight: var(--weight-medium); color: var(--c-ink); }                    /* time */
-.sw-chart__table tbody tr:nth-child(2) td { font-weight: var(--weight-bold); color: var(--c-ink); } /* waves */
 .sw-chart__table .is-best { background: var(--c-sea-tint); }                                       /* same band as the chart */
-/* Rating in a column: icon above the word, no pill */
-.sw-chart__table .sw-rating {
-  flex-direction: column;
-  gap: 2px;
-  padding: 0;
-  border: 0;
-  background: none;
-  font-size: inherit;
-  font-weight: var(--weight-medium);
-  white-space: normal;
-  overflow-wrap: anywhere;              /* never runs into the next column */
-}
-.sw-chart__wind { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; }
-.sw-chart__marks { display: inline-flex; align-items: center; gap: 2px; color: var(--c-sea); }
-.sw-chart__arrow { width: var(--icon-in-text); height: var(--icon-in-text); }
 
 /* ===== NEW: forecast — the one hourly view (rows, dark hours, wind labels) ===== */
 /* The chart card is the page's only hour-by-hour view (the separate strip is gone).
@@ -1217,8 +1201,6 @@ button.loading::after {
   --night-icon:   0.55;                       /* icon opacity in dark hours (the words stay readable) */
 }
 
-/* Wind speed under the arrow (what the old strip showed) */
-.sw-chart__speed { white-space: nowrap; color: var(--c-ink-soft); }
 /* Wind side: short form shown ("X-onshore"); the full words are in the title + for screen readers */
 .sw-wind-side[title] { cursor: help; }
 
@@ -1228,7 +1210,6 @@ button.loading::after {
   background-image: linear-gradient(var(--c-night), var(--c-night));
   color: var(--c-ink-faint);
 }
-.sw-chart .sw-chart__table .is-dark .sw-rating { color: var(--c-ink-faint); }
 .sw-chart .sw-chart__table .is-dark :is(.sw-icon, .sw-chart__arrow) { opacity: var(--night-icon); }
 .sw-chart__dark {
   display: block;
@@ -1240,6 +1221,74 @@ button.loading::after {
 
 /* Without Chart.js the rows still show, full width (no axes to line up with) */
 .sw-chart.is-rows-only .sw-chart__inner { min-width: calc(var(--hours, 12) * var(--chart-col-min)); }
+
+/* ===== NEW: forecast — refinement pass (rating track, quieter rows, one system) ===== */
+/* Under the chart: a slim rating track (one segment per run of hours with the same
+   rating, built by drawChart), then the table with time, wave height (the figure that
+   matters most) and wind as one compact line. Units are smaller and fainter than
+   their numbers, always one space apart ("2.6 m", "39 km/h"). Figures everywhere on
+   the page use tabular numbers, and the day's cards share one padding, radius and
+   type scale: labels --step--2 caps, figures --step-1, details --step--1. */
+.sw-forecast { font-variant-numeric: tabular-nums; }
+
+/* Legend: items never break inside; the keys echo the chart's marks */
+.sw-chart__legend li { white-space: nowrap; }
+.sw-chart__key--waves {                         /* the area: rating colours, fading downward */
+  -webkit-mask-image: linear-gradient(#000, transparent 120%);
+          mask-image: linear-gradient(#000, transparent 120%);
+}
+.sw-chart__key--wind { border-top-width: 1.5px; }
+.sw-chart__key--best { box-shadow: inset 0 2px 0 var(--c-sea-edge); }   /* the band's thin cap */
+
+/* Rating track: same columns as the plot and the table */
+.sw-track {
+  display: grid;
+  grid-template-columns: repeat(var(--hours, 12), minmax(0, 1fr));
+  margin: var(--space-2xs) 0 0 var(--plot-left, 0);
+  width: var(--plot-width, 100%);
+}
+.sw-track__seg {                               /* .sw-rating gives it its colours (+ the danger edge) */
+  justify-content: center;
+  min-width: 0;
+  height: 1.375rem;
+  margin-inline: 1px;                           /* a hairline gap between segments */
+  padding: 0 var(--space-3xs);
+  gap: 0.3em;
+  overflow: hidden;
+  font-size: var(--step--2);
+  font-weight: var(--weight-medium);
+}
+.sw-track__seg .sw-icon { width: 1.05em; height: 1.05em; }
+.sw-track__seg.is-tight .sw-track__word { display: none; }   /* too narrow: the icon alone (word in the title) */
+.sw-track__seg.is-dark { opacity: 0.6; }                     /* like the dark columns below */
+
+/* Table: time, then the wave figure, then wind */
+.sw-track + .sw-chart__table { margin-top: var(--space-3xs); }
+.sw-chart__table th { color: var(--c-ink-soft); }
+.sw-chart__table tbody td { padding-block: var(--space-3xs); }
+.sw-chart__wave {
+  font-size: var(--step-0);
+  font-weight: var(--weight-bold);
+  letter-spacing: -0.01em;
+  color: var(--c-ink);
+  white-space: nowrap;
+}
+.sw-chart__figure { white-space: nowrap; }
+.sw-chart__unit { font-size: 0.8em; font-weight: var(--weight-medium); letter-spacing: 0; color: var(--c-ink-faint); }
+.sw-chart .sw-chart__table .is-dark .sw-chart__wave { color: var(--c-ink-faint); }
+.sw-chart__wind { display: inline-flex; flex-direction: column; align-items: center; gap: 1px; }
+.sw-chart__windline { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
+.sw-chart__arrow { flex: none; width: 1em; height: 1em; color: var(--c-sea); }
+.sw-chart__wind > .sw-icon--wind { width: 1.05em; height: 1.05em; }
+.sw-chart__wind[title] { cursor: help; }
+
+/* The scroll area's focus ring follows its rounded corners */
+.sw-chart__scroll:focus-visible { outline-offset: 2px; }
+
+/* One system: the day's cards share the panel padding (phones: see the phone section),
+   and the hero's facts use the same figure size as the tiles */
+.sw-tiles .sw-tile { padding: var(--space-m); }   /* (.sw-tiles: the tile rule further down is later) */
+.sw-fact dd { font-size: var(--step-1); }
 
 /* ===== NEW: favorites ===== */
 .sw-favs {
@@ -1577,18 +1626,10 @@ button[type=submit],
     filter    var(--type-out-dur) var(--type-ease-out);
 }
 
-/* ===== NEW: home — supporting line, danger cue, desktop balance ===== */
-/* The hero gets one plain line about what the app does (.sw-hero__about, between the
-   title and the changing lead). Each stop can show a quiet "Dangerous" under its wave
-   numbers (coast.js). On wide screens the title grows with its column, so the hero
-   holds its side of the page beside the tall coast panel. */
-.sw-hero__about {
-  margin: 0 0 var(--space-s);
-  max-width: var(--measure-lead);
-  font-size: var(--step-0);
-  color: var(--c-ink-soft);
-}
-
+/* ===== NEW: home — danger cue, desktop balance ===== */
+/* Each stop can show a quiet "Dangerous" under its wave numbers (coast.js). On wide
+   screens the title grows with its column, so the hero holds its side of the page
+   beside the tall coast panel. */
 /* Wave numbers, with the cue (if any) right-aligned under them */
 .sw-stop__waves {
   display: flex;

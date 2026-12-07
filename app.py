@@ -1,5 +1,5 @@
 """
-Surf Window -- a Flask web app (GIN446 team project).
+Surf Liban -- a Flask web app (GIN446 team project).
 
 Surf forecasts for Lebanese coastal spots. Content comes from the Open-Meteo
 API (see api_client.py). The only data stored is user accounts and their

@@ -15,12 +15,18 @@ const windUrl = "https://api.open-meteo.com/v1/forecast?latitude=" + lat +
   ",weather_code,temperature_2m&daily=sunrise,sunset" + // NEW: sky, air temperature, sun times
   "&timezone=Asia%2FBeirut&forecast_days=4&wind_speed_unit=kmh";
 
+let busy = false; // NEW: true when Open-Meteo answered "too many requests" (429)
+
 async function loadForecast() {
+  busy = false; // NEW
   try {
     // NEW: give up after 15 s, so a hung request ends in "Try again" instead of loading forever
     const signal = AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined;
     // /NEW
     const [m, w] = await Promise.all([fetch(marineUrl, {signal}), fetch(windUrl, {signal})]); // NEW: + signal
+    // NEW: 429 = Open-Meteo's request limit was reached, not a problem with the visitor's connection
+    if (m.status === 429 || w.status === 429) { busy = true; }
+    // /NEW
     if (!m.ok || !w.ok) throw new Error("Open-Meteo " + m.status + " / " + w.status);
     const marine = (await m.json()).hourly;
     // NEW: the weather answer also has a daily block (sunrise, sunset)
@@ -66,7 +72,11 @@ function showError() {
       '<svg class="sw-note__mark" viewBox="0 0 32 20" aria-hidden="true" focusable="false">' +
         '<path d="M1 13c4 0 4-5 8-5s4 5 8 5 4-5 8-5 4 5 6 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>' +
       '<p class="sw-note__title">The forecast didn’t come through</p>' +
-      '<p>We couldn’t reach the wave service just now. Check your connection, then give it another go.</p>' +
+      // NEW: a different line when the wave service is busy (429), so we don't blame the visitor's connection
+      (busy
+        ? '<p>The wave service is busy right now. Give it a few minutes, then try again.</p>'
+        : '<p>We couldn’t reach the wave service just now. Check your connection, then give it another go.</p>') +
+      // /NEW
       '<button type="button" class="btn sw-note__retry">Try again</button>' +
     '</div>';
   box.querySelector(".sw-note__retry").addEventListener("click", function () {

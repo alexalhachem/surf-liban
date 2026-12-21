@@ -245,6 +245,23 @@
     return win.start + " to " + win.end;
   }
 
+  // NEW: the current hour (0-23) in the forecast's time zone (Beirut), or null
+  function hourInForecastZone() {
+    try {
+      var parts = new Intl.DateTimeFormat("en-GB", {
+        timeZone: SurfWindow.TIME_ZONE, hour: "2-digit", hour12: false
+      }).formatToParts(new Date());
+      return Number(parts.filter(function (x) { return x.type === "hour"; })[0].value) % 24;
+    } catch (e) { return null; }
+  }
+
+  // NEW: today's best window is over once its last hour has gone by (end "10:00" = until 11:00)
+  function windowPassed(win, isToday) {
+    var now = isToday && win ? hourInForecastZone() : null;
+    return now !== null && now > Number(win.end.slice(0, 2));
+  }
+  // /NEW
+
   // "this morning", "around midday", "in the afternoon", "all day"
   function whenWords(start, end, isToday) {
     var from = Number(start.slice(0, 2)), to = Number(end.slice(0, 2));
@@ -318,6 +335,12 @@
       spell.querySelector("dt").textContent = "Calmer spell";
       spell.querySelector("dd").textContent = calmerWords(day.window, hours);
     }
+    // NEW: today, once the best window has gone by, say so instead of offering it as still to come
+    if (spell && day.rating.label !== "Dangerous" && windowPassed(day.window, isToday)) {
+      spell.querySelector("dt").textContent = "Best window (passed)";
+      spell.classList.add("is-passed");
+    }
+    // /NEW
     var line = panel.querySelector(".sw-now__sentence");
     if (line) line.textContent = daySentence(day, hours, isToday);
   }

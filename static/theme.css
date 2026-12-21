@@ -2142,3 +2142,6 @@ body:has(.sw-forecast) :is(.nav.sw-nav, .footer.sw-footer) {
    baseline); the compass sits centred in the room beside them */
 .sw-tile > .sw-tile__body { flex: 1 1 auto; align-items: center; }
 .sw-tile__body > .sw-tile__text { align-self: flex-start; }
+
+/* ===== NEW: forecast — today's best window once it has gone by ===== */
+.sw-fact--window.is-passed dd { opacity: 0.6; }

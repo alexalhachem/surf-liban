@@ -69,7 +69,7 @@ def inject_globals():
     user = None
     favorite_ids = set()
     if "user_id" in session:
-        user = User.query.get(session["user_id"])
+        user = db.session.get(User, session["user_id"])  # User.query.get is deprecated in SQLAlchemy 2
         if user:
             favorite_ids = {f.spot_key for f in user.favorites}
     return {"current_user": user, "favorite_ids": favorite_ids}
@@ -78,7 +78,10 @@ def inject_globals():
 def login_required(view):
     @wraps(view)
     def wrapped(*args, **kwargs):
-        if "user_id" not in session:
+        # The session can still hold the id of a user that no longer exists
+        # (deleted, or the database was reset). Treat that as logged out.
+        if "user_id" not in session or db.session.get(User, session["user_id"]) is None:
+            session.clear()
             flash("Please log in first.")
             return redirect(url_for("login"))
         return view(*args, **kwargs)
@@ -160,6 +163,15 @@ def logout():
     return redirect(url_for("home"))
 
 
+def safe_next(default):
+    """Only follow "next" when it is a path on this site ("/forecast/batroun"),
+    never a full address like "https://other-site.com" or "//other-site.com"."""
+    target = request.form.get("next", "")
+    if target.startswith("/") and not target.startswith("//") and "\\" not in target:
+        return target
+    return default
+
+
 # ---------- favorites (login required) -----------------------------
 @app.route("/favorites")
 @login_required
@@ -171,19 +183,21 @@ def favorites():
 @app.route("/favorites/add", methods=["POST"])
 @login_required # requires login, calls the function that checks for session login
 def favorites_add():
-    spot_key = request.form.get("spot_key", "").strip()
-    if spot_key:
-        exists = Favorite.query.filter_by(
-            user_id=session["user_id"], spot_key=spot_key).first()
-        if exists:
-            flash("Already in your favorites.")
-        else:
-            db.session.add(Favorite(
-                user_id=session["user_id"], spot_key=spot_key,
-                spot_name=request.form.get("spot_name", "")))
-            db.session.commit()
-            flash("Saved to favorites.")
-    return redirect(request.form.get("next") or url_for("favorites"))
+    # Same check as the forecast page: only our own spots can be saved
+    errors, spot_key = validate_spot(request.form.get("spot_key", ""))
+    if errors:
+        abort(404)
+    exists = Favorite.query.filter_by(
+        user_id=session["user_id"], spot_key=spot_key).first()
+    if exists:
+        flash("Already in your favorites.")
+    else:
+        db.session.add(Favorite(
+            user_id=session["user_id"], spot_key=spot_key,
+            spot_name=api_client.SPOTS[spot_key]["name"]))  # name from SPOTS, not from the form
+        db.session.commit()
+        flash("Saved to favorites.")
+    return redirect(safe_next(url_for("favorites")))
 
 
 @app.route("/favorites/remove", methods=["POST"])
@@ -196,7 +210,7 @@ def favorites_remove():
         db.session.delete(fav)
         db.session.commit()
         flash("Removed from favorites.")
-    return redirect(request.form.get("next") or url_for("favorites"))
+    return redirect(safe_next(url_for("favorites")))
 
 
 if __name__ == "__main__":
